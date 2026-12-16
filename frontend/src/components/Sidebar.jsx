@@ -2,8 +2,9 @@ import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
-  GraduationCap,
-  Users,
+    GraduationCap,
+    DoorOpen,
+    Users,
   BookOpen,
   UsersRound,
   UserRound,
@@ -28,7 +29,8 @@ import logo from "../assets/tt-logo.jpg";
 const educationItems = [
   { name: "Talabalar", path: "/students", icon: Users },
   { name: "Yo‘nalishlar", path: "/directions", icon: BookOpen },
-  { name: "Guruhlar", path: "/groups", icon: UsersRound },
+    { name: "Xonalar", path: "/rooms", icon: DoorOpen },
+    { name: "Guruhlar", path: "/groups", icon: UsersRound },
   { name: "O‘qituvchilar", path: "/teachers", icon: UserRound },
 ];
 

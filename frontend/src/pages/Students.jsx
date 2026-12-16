@@ -1,17 +1,17 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Download,
-  Plus,
-  MessageSquare,
-  Eye,
-  Trash2,
-  X,
-  RotateCcw,
-  ChevronDown,
-  Check,
+    Plus,
+    MessageSquare,
+    Trash2,
+    X,
+    RotateCcw,
+    ChevronDown,
+    Check,
 } from "lucide-react";
 import "./Students.css";
 import StudentDetails from "./StudentDetails";
+import { initialDirections } from "../data/initialDirections";
 import { useTheme } from "../context/useTheme";
 
 const STORAGE_KEY = "topex_students";
@@ -154,12 +154,21 @@ export default function Students() {
     }
   });
 
+  const directions = (() => {
+      try {
+        const saved = localStorage.getItem("topex-directions");
+        const parsed = saved ? JSON.parse(saved) : initialDirections;
+        return Array.isArray(parsed) ? parsed : initialDirections;
+      } catch {
+        return initialDirections;
+      }
+    })();
+
   const [nameSearch, setNameSearch] = useState("");
   const [phoneSearch, setPhoneSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
   const [directionFilter, setDirectionFilter] = useState("");
-  const [teacherFilter, setTeacherFilter] = useState("");
-  const [tagFilter, setTagFilter] = useState("");
+    const [tagFilter, setTagFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [debtorsOnly, setDebtorsOnly] = useState(false);
 
@@ -176,9 +185,36 @@ export default function Students() {
     emis: "",
     balance: "0",
     tag: "Faol",
-  });
+      });
 
-  useEffect(() => {
+      const directionOptions = [
+        { value: "", label: "Yo‘nalish belgilanmagan" },
+        ...directions.map((direction) => ({
+          value: direction.name,
+          label: direction.name,
+        })),
+        ...(form.direction &&
+        !directions.some((direction) => direction.name === form.direction)
+          ? [{ value: form.direction, label: form.direction }]
+          : []),
+      ];
+
+      const groupOptions = [
+        { value: "", label: "Guruh belgilanmagan" },
+        ...[
+          ...new Set(
+            directions.flatMap((direction) => direction.groups || [])
+          ),
+        ].map((group) => ({ value: group, label: group })),
+        ...(form.group &&
+        !directions.some((direction) =>
+          (direction.groups || []).includes(form.group)
+        )
+          ? [{ value: form.group, label: form.group }]
+          : []),
+      ];
+
+      useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
     } catch (error) {
@@ -201,7 +237,6 @@ export default function Students() {
         phoneMatch &&
         (!groupFilter || student.group === groupFilter) &&
         (!directionFilter || student.direction === directionFilter) &&
-        (!teacherFilter || student.teacher === teacherFilter) &&
         (!tagFilter || student.tag === tagFilter) &&
         (!statusFilter || student.status === statusFilter) &&
         (!debtorsOnly || student.balance < 0)
@@ -212,9 +247,8 @@ export default function Students() {
     nameSearch,
     phoneSearch,
     groupFilter,
-    directionFilter,
-    teacherFilter,
-    tagFilter,
+        directionFilter,
+        tagFilter,
     statusFilter,
     debtorsOnly,
   ]);
@@ -224,8 +258,7 @@ export default function Students() {
     setPhoneSearch("");
     setGroupFilter("");
     setDirectionFilter("");
-    setTeacherFilter("");
-    setTagFilter("");
+        setTagFilter("");
     setStatusFilter("");
     setDebtorsOnly(false);
   };
@@ -421,17 +454,7 @@ export default function Students() {
                     />
 
                     <FilterSelect
-                      value={teacherFilter}
-                      onChange={setTeacherFilter}
-                      placeholder="O‘qituvchi bo‘yicha"
-                      options={uniqueValues(students, "teacher").map((value) => ({
-                        value,
-                        label: value,
-                      }))}
-                    />
-
-                    <FilterSelect
-                      value={tagFilter}
+                                          value={tagFilter}
                       onChange={setTagFilter}
                       placeholder="Tag bo‘yicha"
                       options={uniqueValues(students, "tag").map((value) => ({
@@ -482,9 +505,8 @@ export default function Students() {
                 <th>JSHSHIR / PASSPORT</th>
                 <th>LC-UP GURUH</th>
                 <th>GURUHLAR</th>
-                <th>BALANS</th>
-                <th>O‘QITUVCHILAR</th>
-                <th></th>
+                                <th>BALANS</th>
+                                <th></th>
               </tr>
             </thead>
 
@@ -530,37 +552,25 @@ export default function Students() {
                     {money(student.balance)}
                   </td>
 
-                  <td>{student.teacher}</td>
-
                   <td>
-                    <div className="student-row-actions">
-                      <button
-                                              title="Ko‘rish"
-                                              onClick={(event) => {
-                                                event.stopPropagation();
-                                                openStudent(student);
-                                              }}
-                                            >
-                                              <Eye size={16} />
-                                            </button>
-
-                                            <button
-                                              title="O‘chirish"
-                                              onClick={(event) => {
-                                                event.stopPropagation();
-                                                deleteStudent(student);
-                                              }}
-                                            >
-                                              <Trash2 size={16} />
-                                            </button>
-                    </div>
-                  </td>
+                                      <div className="student-row-actions">
+                                        <button
+                                          title="O‘chirish"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            deleteStudent(student);
+                                          }}
+                                        >
+                                          <Trash2 size={16} />
+                                        </button>
+                                      </div>
+                                    </td>
                 </tr>
               ))}
 
               {filteredStudents.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="students-no-results">
+                  <td colSpan="9" className="students-no-results">
                     Talabalar topilmadi.
                   </td>
                 </tr>
@@ -639,26 +649,42 @@ export default function Students() {
               </label>
 
               <label>
-                Guruh
-                <input
-                  value={form.group}
-                  onChange={(e) =>
-                    setForm({ ...form, group: e.target.value })
-                  }
-                  placeholder="Masalan: 101-guruh"
-                />
-              </label>
+                              Guruh
+                              <select
+                                value={form.group}
+                                onChange={(e) =>
+                                  setForm({ ...form, group: e.target.value })
+                                }
+                              >
+                                {groupOptions.map((option, index) => (
+                                  <option
+                                    key={`${option.value}-${index}`}
+                                    value={option.value}
+                                  >
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
 
-              <label>
-                Yo‘nalish
-                <input
-                  value={form.direction}
-                  onChange={(e) =>
-                    setForm({ ...form, direction: e.target.value })
-                  }
-                  placeholder="Yo‘nalish nomi"
-                />
-              </label>
+                            <label>
+                              Yo‘nalish
+                              <select
+                                value={form.direction}
+                                onChange={(e) =>
+                                  setForm({ ...form, direction: e.target.value })
+                                }
+                              >
+                                {directionOptions.map((option, index) => (
+                                  <option
+                                    key={`${option.value}-${index}`}
+                                    value={option.value}
+                                  >
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
 
               <label>
                 O‘qituvchi

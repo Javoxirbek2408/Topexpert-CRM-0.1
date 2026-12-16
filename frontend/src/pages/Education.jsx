@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   GraduationCap,
+  DoorOpen,
   UserRound,
   Users,
   UsersRound,
@@ -25,6 +26,13 @@ const sections = [
     description: "Ta’lim yo‘nalishlari, kurslar va ular tavsifi.",
     icon: BookOpen,
     tone: "green",
+  },
+  {
+    to: "/rooms",
+    title: "Xonalar",
+    description: "O‘quv xonalari, binosi, qavati va sig‘ih.",
+    icon: DoorOpen,
+    tone: "violet",
   },
   {
     to: "/groups",
@@ -60,13 +68,13 @@ export default function Education() {
 
           <h1 className="edu-title">Ta’lim bo‘limi</h1>
           <p className="edu-subtitle">
-            Talabalar, yo‘nalishlar, guruhlar va o‘qituvchilar bo‘limi
+            Talabalar, yo‘nalishlar, guruhlar, xonalar va o‘qituvchilar bo‘limi
           </p>
         </div>
 
         <span className="edu-count">
           <GraduationCap size={16} />
-          4 bo‘lim
+          5 bo‘lim
         </span>
       </div>
 

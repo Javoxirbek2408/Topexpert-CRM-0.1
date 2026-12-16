@@ -5,6 +5,7 @@ import Education from "./pages/Education";
 import Leads from "./pages/Leads";
 import Students from "./pages/Students";
 import Directions from "./pages/Directions";
+import Rooms from "./pages/Rooms";
 import Groups from "./pages/Groups";
 import Teachers from "./pages/Teachers";
 import Finance from "./pages/Finance";
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="/leads" element={<Leads />} />
         <Route path="/students" element={<Students />} />
         <Route path="/directions" element={<Directions />} />
+        <Route path="/rooms" element={<Rooms />} />
         <Route path="/groups" element={<Groups />} />
         <Route path="/teachers" element={<Teachers />} />
         <Route path="/finance" element={<Finance />} />
