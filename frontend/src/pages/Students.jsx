@@ -1,8 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import "./Students.css";
 import { useTheme } from "../context/useTheme";
+import StudentDetails from "./StudentDetails";
+import {
+  loadGroups,
+  saveGroups,
+  saveStudents,
+  syncStudentStatuses,
+  SCHOOL_DATA_EVENT,
+} from "../data/schoolData";
+import { initialStudents } from "../data/initialStudents";
 
 const STORAGE_KEY = "topex_students_with_status";
+const PAGE_SIZE = 25;
+
+const formatMoney = (value) =>
+  new Intl.NumberFormat("uz-UZ").format(Number(value) || 0);
 
 const STATUSES = [
   "O'qimoqda",
@@ -28,91 +41,6 @@ const TAGS = [
   "VIP",
 ];
 
-// Namuna ma'lumotlar.
-// Haqiqiy talabalar ro'yxatingizni API yoki mavjud state orqali ulang.
-const SAMPLE_STUDENTS = [
-  {
-    id: 1,
-    name: "Nazarov Umid",
-    status: "O'qimoqda",
-    phone: "+998 99 116-21-60",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "101-guruh",
-  },
-  {
-    id: 2,
-    name: "Ergasheva Nargiza",
-    status: "O'qimoqda",
-    phone: "+998 33 274-62-43",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "101-guruh",
-  },
-  {
-    id: 3,
-    name: "Tursonova Nargiza",
-    status: "O'qimoqda",
-    phone: "+998 33 612-98-16",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "102-guruh",
-  },
-  {
-    id: 4,
-    name: "Rahimov Javlon",
-    status: "O'qimoqda",
-    phone: "+998 93 893-65-93",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "103-guruh",
-  },
-  {
-    id: 5,
-    name: "Yusupova Sevara",
-    status: "O'qimoqda",
-    phone: "+998 90 519-49-97",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "104-guruh",
-  },
-  {
-    id: 6,
-    name: "Nazarov Sardor",
-    status: "Akademik ta'til",
-    phone: "+998 91 916-46-63",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "105-guruh",
-  },
-  {
-    id: 7,
-    name: "Rahimov Sardor",
-    status: "O'qimoqda",
-    phone: "+998 33 338-62-47",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "106-guruh",
-  },
-  {
-    id: 8,
-    name: "Qodirov Javlon",
-    status: "O'qimoqda",
-    phone: "+998 95 549-41-38",
-    emisId: "—",
-    passport: "—",
-    lcUpGroup: "—",
-    group: "107-guruh",
-  },
-];
-
 const EMPTY_FORM = {
   name: "",
   jshshir: "",
@@ -132,9 +60,21 @@ const EMPTY_FORM = {
 function readSavedStudents() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : SAMPLE_STUDENTS;
+    const parsed = saved ? JSON.parse(saved) : null;
+    const base =
+      Array.isArray(parsed) && parsed.length >= initialStudents.length
+        ? parsed
+        : initialStudents;
+
+    return base.map((student) => {
+      const sample = initialStudents.find(
+        (item) => String(item.id) === String(student.id)
+      );
+
+      return { ...sample, ...student };
+    });
   } catch {
-    return SAMPLE_STUDENTS;
+    return initialStudents;
   }
 }
 
@@ -167,20 +107,45 @@ export default function Students({
   const { dark } = useTheme();
 
   const [localStudents, setLocalStudents] = useState(readSavedStudents);
-  const [activeStatus, setActiveStatus] = useState("Hammasi");
-  const [search, setSearch] = useState("");
-  const [editingStudent, setEditingStudent] = useState(null);
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [formError, setFormError] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
+    const [groups, setGroups] = useState(loadGroups);
+    const [activeStatus, setActiveStatus] = useState("Hammasi");
+    const [search, setSearch] = useState("");
+    const [editingStudent, setEditingStudent] = useState(null);
+    const [addModalOpen, setAddModalOpen] = useState(false);
+    const [form, setForm] = useState(EMPTY_FORM);
+    const [formError, setFormError] = useState("");
+      const [selectedStudent, setSelectedStudent] = useState(null);
+      const [groupFilter, setGroupFilter] = useState("");
+      const [directionFilter, setDirectionFilter] = useState("");
+      const [teacherFilter, setTeacherFilter] = useState("");
+      const [tagFilter, setTagFilter] = useState("");
+      const [onlyDebtors, setOnlyDebtors] = useState(false);
+      const [page, setPage] = useState(1);
 
-  const isControlled = Array.isArray(externalStudents);
+    const isControlled = Array.isArray(externalStudents);
 
-  const students = useMemo(() => {
-    const source = isControlled ? externalStudents : localStudents;
-    return source.map(normalizeStudent);
-  }, [externalStudents, localStudents, isControlled]);
+    const students = useMemo(() => {
+      const source = isControlled ? externalStudents : localStudents;
+      return source.map(normalizeStudent);
+    }, [externalStudents, localStudents, isControlled]);
+
+    useEffect(() => {
+      if (isControlled) return;
+
+      const sync = () => {
+            const nextGroups = loadGroups();
+            if (!localStorage.getItem("topex_groups")) {
+              saveGroups(nextGroups);
+            }
+            const nextStudents = syncStudentStatuses(readSavedStudents(), nextGroups);
+            setLocalStudents(nextStudents);
+            setGroups(nextGroups);
+          };
+
+      sync();
+      window.addEventListener(SCHOOL_DATA_EVENT, sync);
+      return () => window.removeEventListener(SCHOOL_DATA_EVENT, sync);
+    }, [isControlled]);
 
   useEffect(() => {
     if (!isControlled) {
@@ -189,12 +154,24 @@ export default function Students({
   }, [localStudents, isControlled]);
 
   const updateStudents = (updatedStudents) => {
-    if (isControlled) {
-      onStudentsChange?.(updatedStudents);
-    } else {
-      setLocalStudents(updatedStudents);
-    }
-  };
+      if (isControlled) {
+        onStudentsChange?.(updatedStudents);
+      } else {
+        setLocalStudents(updatedStudents);
+      }
+    };
+
+    const deleteStudent = (student) => {
+      const confirmed = window.confirm(
+        `"${student.name}" talabasi arxivga qo‘shilsinmi?`
+      );
+
+      if (!confirmed) return;
+
+      updateStudents(
+        students.filter((item) => String(item.id) !== String(student.id))
+      );
+    };
 
   const statusCounts = useMemo(() => {
     const counts = {
@@ -213,21 +190,154 @@ export default function Students({
     return counts;
   }, [students]);
 
-  const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
-      const matchesStatus =
-        activeStatus === "Hammasi" || student.status === activeStatus;
+  const allTags = useMemo(() => {
+      return Array.from(
+        new Set(
+          students.flatMap((student) => (student.tags || []).map((tag) => tag))
+        )
+      );
+    }, [students]);
 
-      const q = search.trim().toLowerCase();
+    const groupOptions = useMemo(
+      () => Array.from(new Set(students.map((student) => student.group).filter(Boolean))),
+      [students]
+    );
 
-      const matchesSearch =
-        !q ||
-        student.name.toLowerCase().includes(q) ||
-        String(student.phone).toLowerCase().includes(q);
+    const directionOptions = useMemo(
+      () =>
+        Array.from(
+          new Set(students.map((student) => student.direction).filter(Boolean))
+        ),
+      [students]
+    );
 
-      return matchesStatus && matchesSearch;
+    const teacherOptions = useMemo(
+      () =>
+        Array.from(
+          new Set(students.map((student) => student.teacher).filter(Boolean))
+        ),
+      [students]
+    );
+
+    const debtorCount = useMemo(
+      () => students.filter((student) => Number(student.balance) < 0).length,
+      [students]
+    );
+
+    const filteredStudents = useMemo(() => {
+      return students.filter((student) => {
+        const matchesStatus =
+          activeStatus === "Hammasi" || student.status === activeStatus;
+
+        const matchesGroup =
+          !groupFilter || student.group === groupFilter;
+
+        const matchesDirection =
+          !directionFilter || student.direction === directionFilter;
+
+        const matchesTeacher =
+          !teacherFilter || student.teacher === teacherFilter;
+
+        const matchesTag =
+          !tagFilter || (student.tags || []).includes(tagFilter);
+
+        const matchesDebtors =
+          !onlyDebtors || Number(student.balance) < 0;
+
+        const q = search.trim().toLowerCase();
+
+        const matchesSearch =
+          !q ||
+          student.name.toLowerCase().includes(q) ||
+          String(student.phone).toLowerCase().includes(q) ||
+          String(student.group || "").toLowerCase().includes(q) ||
+          String(student.direction || "").toLowerCase().includes(q) ||
+          String(student.teacher || "").toLowerCase().includes(q);
+
+        return (
+          matchesStatus &&
+          matchesGroup &&
+          matchesDirection &&
+          matchesTeacher &&
+          matchesTag &&
+          matchesDebtors &&
+          matchesSearch
+        );
+      });
+    }, [
+      students,
+      activeStatus,
+      search,
+      groupFilter,
+      directionFilter,
+      teacherFilter,
+      tagFilter,
+      onlyDebtors,
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+      const currentPage = Math.min(page, totalPages);
+      const pageStudents = filteredStudents.slice(
+        (currentPage - 1) * PAGE_SIZE,
+        currentPage * PAGE_SIZE
+      );
+
+      const resetFilters = () => {
+    setGroupFilter("");
+    setDirectionFilter("");
+    setTeacherFilter("");
+    setTagFilter("");
+    setOnlyDebtors(false);
+    setActiveStatus("Hammasi");
+    setSearch("");
+    setPage(1);
+  };
+
+  const exportCSV = () => {
+    const headers = [
+      "T/R",
+      "FISH",
+      "STATUS",
+      "EMIS ID",
+      "TELEFON",
+      "JSHSHIR / PASSPORT",
+      "LC-UP GURUH",
+      "GURUH",
+      "YO'NALISH",
+      "BALANS",
+    ];
+
+    const rows = filteredStudents.map((student, index) => [
+      index + 1,
+      student.name,
+      student.status,
+      student.emisId,
+      student.phone,
+      student.passport,
+      student.lcUpGroup,
+      student.group,
+      student.direction || "",
+      student.balance,
+    ]);
+
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(";")
+      )
+      .join("\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
     });
-  }, [students, activeStatus, search]);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "talabalar-royxati.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const changeStatus = (studentId, newStatus) => {
     const updated = students.map((student) =>
@@ -322,21 +432,62 @@ export default function Students({
   };
 
   const openStudent = (student) => {
-    if (onOpenStudent) {
-      onOpenStudent(student);
-      return;
+      if (onOpenStudent) {
+        onOpenStudent(student);
+        return;
+      }
+      setSelectedStudent(student);
+    };
+
+    const detailStudent = selectedStudent
+      ? {
+          ...selectedStudent,
+          emis: selectedStudent.emisId ?? selectedStudent.emis ?? "—",
+          lcUp: selectedStudent.lcUpGroup ?? selectedStudent.lcUp ?? "—",
+          balance: Number(selectedStudent.balance) || 0,
+        }
+      : null;
+
+    const handleUpdateStudent = (updated) => {
+      if (isControlled) {
+        onStudentsChange?.(
+          students.map((student) =>
+            String(student.id) === String(updated.id) ? updated : student
+          )
+        );
+      } else {
+        const next = localStudents.map((student) =>
+          String(student.id) === String(updated.id) ? updated : student
+        );
+        setLocalStudents(next);
+        saveStudents(next);
+      }
+      setSelectedStudent(updated);
+    };
+
+    if (selectedStudent) {
+      return (
+        <StudentDetails
+          student={detailStudent}
+          groups={groups}
+          onBack={() => setSelectedStudent(null)}
+          onUpdate={handleUpdateStudent}
+          onUpdateGroups={(nextGroups) => {
+            setGroups(nextGroups);
+            saveGroups(nextGroups);
+          }}
+        />
+      );
     }
-    setSelectedStudent(student);
-  };
 
-  const detail = (label, value) => (
-    <div className="student-detail">
-      <span>{label}</span>
-      <strong>{value || "—"}</strong>
-    </div>
-  );
+    const detail = (label, value) => (
+      <div className="student-detail">
+        <span>{label}</span>
+        <strong>{value || "—"}</strong>
+      </div>
+    );
 
-  return (
+    return (
     <main className={`students-status-page ${dark ? "dark" : ""}`}>
       <header className="students-status-header">
         <div>
@@ -346,20 +497,38 @@ export default function Students({
 
         <div className="students-header-actions">
           <input
-            type="search"
-            className="students-search-input"
-            placeholder="Talabani qidirish..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+                      type="search"
+                      className="students-search-input"
+                      placeholder="Talabani qidirish..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
 
-          <button
-            type="button"
-            className="students-add-button"
-            onClick={() => setAddModalOpen(true)}
-          >
-            <span>＋</span> Yangi talaba qo'shish
-          </button>
+                    <button
+                      type="button"
+                      className="students-sms-button"
+                      onClick={() =>
+                        alert(`SMS yuboriladi: ${filteredStudents.length} ta talaba.`)
+                      }
+                    >
+                      SMS ({filteredStudents.length})
+                    </button>
+
+                    <button
+                      type="button"
+                      className="students-export-button"
+                      onClick={exportCSV}
+                    >
+                      Eksport
+                    </button>
+
+                    <button
+                      type="button"
+                      className="students-add-button"
+                      onClick={() => setAddModalOpen(true)}
+                    >
+                      <span>＋</span> Yangi talaba qo'shish
+                    </button>
         </div>
       </header>
 
@@ -391,9 +560,90 @@ export default function Students({
               <strong>{statusCounts[status]}</strong>
             </button>
           ))}
-        </div>
+                  </div>
 
-        <div className="students-status-total">Jami: {filteredStudents.length}</div>
+                  <div className="students-status-filters-row">
+                    <label>
+                      Guruh
+                      <select
+                        value={groupFilter}
+                        onChange={(event) => setGroupFilter(event.target.value)}
+                      >
+                        <option value="">Barcha guruhlar</option>
+                        {groupOptions.map((group) => (
+                          <option key={group} value={group}>
+                            {group}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Yo'nalish
+                      <select
+                        value={directionFilter}
+                        onChange={(event) => setDirectionFilter(event.target.value)}
+                      >
+                        <option value="">Barcha yo'nalishlar</option>
+                        {directionOptions.map((direction) => (
+                          <option key={direction} value={direction}>
+                            {direction}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      O'qituvchi
+                      <select
+                        value={teacherFilter}
+                        onChange={(event) => setTeacherFilter(event.target.value)}
+                      >
+                        <option value="">Barcha o'qituvchilar</option>
+                        {teacherOptions.map((teacher) => (
+                          <option key={teacher} value={teacher}>
+                            {teacher}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Tag
+                      <select
+                        value={tagFilter}
+                        onChange={(event) => setTagFilter(event.target.value)}
+                      >
+                        <option value="">Barcha taglar</option>
+                        {allTags.map((tag) => (
+                          <option key={tag} value={tag}>
+                            {tag}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <button
+                      type="button"
+                      className={`students-debtor-button ${onlyDebtors ? "active" : ""}`}
+                      onClick={() => setOnlyDebtors((current) => !current)}
+                    >
+                      Qarzdorlar <strong>{debtorCount}</strong>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="students-reset-filters"
+                      onClick={resetFilters}
+                    >
+                      Tozalash
+                    </button>
+                  </div>
+
+                  <div className="students-status-total">
+                    Jami: {filteredStudents.length}
+                    {totalPages > 1 && ` · Sahifa ${currentPage} / ${totalPages}`}
+                  </div>
 
         <div className="students-status-table-wrap">
           <table className="students-status-table">
@@ -406,14 +656,16 @@ export default function Students({
                 <th>TELEFON RAQAM</th>
                 <th>JSHSHIR / PASSPORT</th>
                 <th>LC-UP GURUH</th>
-                <th>GURUHLAR</th>
-              </tr>
-            </thead>
+                                <th>GURUHLAR</th>
+                                                <th>BALANS</th>
+                                                <th>AMALLAR</th>
+                                              </tr>
+                            </thead>
 
-            <tbody>
-              {filteredStudents.map((student, index) => (
-                <tr key={student.id}>
-                  <td>{index + 1}</td>
+                            <tbody>
+                              {pageStudents.map((student, index) => (
+                                <tr key={student.id}>
+                                  <td>{(currentPage - 1) * PAGE_SIZE + index + 1}</td>
                   <td>
                     <button
                       type="button"
@@ -440,21 +692,81 @@ export default function Students({
                   <td>{student.phone}</td>
                   <td>{student.passport}</td>
                   <td>{student.lcUpGroup}</td>
-                  <td>{student.group}</td>
-                </tr>
+                  <td>
+                    <div className="students-group-cell">
+                      <strong>{student.group}</strong>
+                      {student.direction && <small>{student.direction}</small>}
+                    </div>
+                  </td>
+                  <td>
+                    <div
+                      className={`students-balance ${
+                        Number(student.balance) < 0 ? "negative" : ""
+                      }`}
+                    >
+                      {formatMoney(student.balance)}
+                                          </div>
+                                        </td>
+                                        <td>
+                                          <button
+                                            type="button"
+                                            className="students-row-delete"
+                                            title="Arxivga"
+                                            onClick={() => deleteStudent(student)}
+                                          >
+                                            🗑
+                                          </button>
+                                        </td>
+                                      </tr>
               ))}
 
               {filteredStudents.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="students-status-empty">
-                    Talabalar topilmadi.
-                  </td>
+                  <td colSpan="10" className="students-status-empty">
+                                      Talabalar topilmadi.
+                                    </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
-      </section>
+                  </div>
+
+                  {totalPages > 1 && (
+                    <div className="students-pagination">
+                      <span>
+                        Sahifa {currentPage} / {totalPages}
+                      </span>
+                      <div className="students-pagination-buttons">
+                        <button
+                          type="button"
+                          disabled={currentPage === 1}
+                          onClick={() => setPage((current) => Math.max(1, current - 1))}
+                        >
+                          ←
+                        </button>
+                        {Array.from({ length: totalPages }, (_, index) => (
+                          <button
+                            key={index + 1}
+                            type="button"
+                            className={currentPage === index + 1 ? "active" : ""}
+                            onClick={() => setPage(index + 1)}
+                          >
+                            {index + 1}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          disabled={currentPage === totalPages}
+                          onClick={() =>
+                            setPage((current) => Math.min(totalPages, current + 1))
+                          }
+                        >
+                          →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
 
       {addModalOpen && (
         <div
