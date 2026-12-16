@@ -1,0 +1,20 @@
+@import "./styles/global.css";
+@import "tailwindcss";
+
+@theme {
+  --color-topex: #111827;
+  --color-topex-dark: #000000;
+  --color-cream: #ffffff;
+  --color-brand-mist: #f6f1e8;
+  --color-brand-navy: #2b2a6b;
+  --color-brand-navy-deep: #1b1a2e;
+  --color-brand-orange: #ff6b4a;
+  --color-brand-orange-dark: #e85a3c;
+  --color-brand-lime: #c6f26b;
+    --color-tt-blue: #3269DB;
+    --color-tt-blue-dark: #285CBA;
+    --color-tt-ink: #172033;
+    --color-tt-muted: #64748B;
+    --color-tt-surface: #F7F9FC;
+    --color-tt-line: #DCE3EC;
+  }

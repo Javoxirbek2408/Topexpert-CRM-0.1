@@ -1,0 +1,13 @@
+{
+  "name": "topex-school-crm",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3"
+  }
+}
