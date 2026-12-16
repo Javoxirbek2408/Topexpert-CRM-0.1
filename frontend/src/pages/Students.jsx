@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Download,
   Plus,
@@ -7,6 +7,8 @@ import {
   Trash2,
   X,
   RotateCcw,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import "./Students.css";
 import { useTheme } from "../context/useTheme";
@@ -31,6 +33,113 @@ const money = (value) =>
 
 const uniqueValues = (students, key) =>
   [...new Set(students.map((student) => student[key]).filter(Boolean))];
+
+function FilterSelect({ value, onChange, placeholder, options }) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef(null);
+  const buttonRef = useRef(null);
+
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const selected = selectedIndex >= 0 ? options[selectedIndex] : null;
+  const isPlaceholder = selectedIndex < 0;
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleOutsideClick = (event) => {
+      if (!containerRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [open]);
+
+  const openMenu = () => {
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setOpen(true);
+  };
+
+  const closeMenu = () => setOpen(false);
+
+  const selectOption = (option) => {
+    onChange(option.value);
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  const handleButtonKeyDown = (event) => {
+    if (!open) {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openMenu();
+      }
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.min(options.length - 1, index + 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.max(0, index - 1));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const option = options[activeIndex];
+      if (option) selectOption(option);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === "Tab") {
+      closeMenu();
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={`filter-select ${open ? "is-open" : ""}`}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="filter-select-button"
+        onClick={() => (open ? closeMenu() : openMenu())}
+        onKeyDown={handleButtonKeyDown}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={isPlaceholder ? "filter-select-placeholder" : "filter-select-label"}>
+          {selected ? selected.label : placeholder}
+        </span>
+        <ChevronDown size={14} className="filter-select-chevron" />
+      </button>
+
+      {open && (
+        <div className="filter-select-menu" role="listbox">
+          {options.map((option, index) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`filter-select-option ${isSelected ? "is-selected" : ""} ${
+                  index === activeIndex ? "is-active" : ""
+                }`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => selectOption(option)}
+              >
+                <span>{option.label}</span>
+                {isSelected && <Check size={14} className="filter-select-check" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Students() {
   const { dark } = useTheme();
@@ -268,54 +377,55 @@ export default function Students() {
             onChange={(e) => setPhoneSearch(e.target.value)}
           />
 
-          <select
-            value={groupFilter}
-            onChange={(e) => setGroupFilter(e.target.value)}
-          >
-            <option value="">Guruh tanlang</option>
-            {uniqueValues(students, "group").map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+          <FilterSelect
+                      value={groupFilter}
+                      onChange={setGroupFilter}
+                      placeholder="Guruh tanlang"
+                      options={uniqueValues(students, "group").map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
 
-          <select
-            value={directionFilter}
-            onChange={(e) => setDirectionFilter(e.target.value)}
-          >
-            <option value="">Yo‘nalish bo‘yicha</option>
-            {uniqueValues(students, "direction").map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+                    <FilterSelect
+                      value={directionFilter}
+                      onChange={setDirectionFilter}
+                      placeholder="Yo‘nalish bo‘yicha"
+                      options={uniqueValues(students, "direction").map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
 
-          <select
-            value={teacherFilter}
-            onChange={(e) => setTeacherFilter(e.target.value)}
-          >
-            <option value="">O‘qituvchi bo‘yicha</option>
-            {uniqueValues(students, "teacher").map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+                    <FilterSelect
+                      value={teacherFilter}
+                      onChange={setTeacherFilter}
+                      placeholder="O‘qituvchi bo‘yicha"
+                      options={uniqueValues(students, "teacher").map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
 
-          <select
-            value={tagFilter}
-            onChange={(e) => setTagFilter(e.target.value)}
-          >
-            <option value="">Tag bo‘yicha</option>
-            {uniqueValues(students, "tag").map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+                    <FilterSelect
+                      value={tagFilter}
+                      onChange={setTagFilter}
+                      placeholder="Tag bo‘yicha"
+                      options={uniqueValues(students, "tag").map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">Barcha talabalar</option>
-            <option value="Faol">Faol talabalar</option>
-            <option value="Nofaol">Nofaol talabalar</option>
-          </select>
+                    <FilterSelect
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      placeholder="Barcha talabalar"
+                      options={[
+                        { value: "Faol", label: "Faol talabalar" },
+                        { value: "Nofaol", label: "Nofaol talabalar" },
+                      ]}
+                    />
         </div>
 
         <div className="students-filter-bottom">
@@ -450,27 +560,36 @@ export default function Students() {
               </label>
 
               <label>
-                Telefon raqami *
-                <input
-                  required
-                  value={form.phone}
-                  onChange={(e) =>
-                    setForm({ ...form, phone: e.target.value })
-                  }
-                  placeholder="+998 90 123-45-67"
-                />
-              </label>
+                              Telefon raqami *
+                              <input
+                                type="tel"
+                                inputMode="tel"
+                                required
+                                value={form.phone}
+                                onChange={(e) =>
+                                  setForm({
+                                    ...form,
+                                    phone: e.target.value.replace(/[^\d\s()+()-]/g, ""),
+                                  })
+                                }
+                                placeholder="+998 90 123-45-67"
+                              />
+                            </label>
 
-              <label>
-                EMIS ID
-                <input
-                  value={form.emis}
-                  onChange={(e) =>
-                    setForm({ ...form, emis: e.target.value })
-                  }
-                  placeholder="EMIS ID"
-                />
-              </label>
+                            <label>
+                              EMIS ID
+                              <input
+                                inputMode="numeric"
+                                value={form.emis}
+                                onChange={(e) =>
+                                  setForm({
+                                    ...form,
+                                    emis: e.target.value.replace(/\D/g, ""),
+                                  })
+                                }
+                                placeholder="EMIS ID"
+                              />
+                            </label>
 
               <label>
                 JSHSHIR / Passport
@@ -517,15 +636,19 @@ export default function Students() {
               </label>
 
               <label>
-                Balans
-                <input
-                  type="number"
-                  value={form.balance}
-                  onChange={(e) =>
-                    setForm({ ...form, balance: e.target.value })
-                  }
-                />
-              </label>
+                              Balans
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                value={form.balance}
+                                onChange={(e) =>
+                                  setForm({
+                                    ...form,
+                                    balance: e.target.value.replace(/[^\d.-]/g, ""),
+                                  })
+                                }
+                              />
+                            </label>
             </div>
 
             <div className="student-modal-footer">
