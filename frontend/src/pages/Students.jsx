@@ -1,3 +1,618 @@
+import { useState, useEffect, useMemo } from "react";
+import {
+  Download,
+  Plus,
+  MessageSquare,
+  Eye,
+  Trash2,
+  X,
+  RotateCcw,
+} from "lucide-react";
+import "./Students.css";
+import { useTheme } from "../context/useTheme";
+
+const STORAGE_KEY = "topex_students";
+
+const initialStudents = [
+  { id: 1, name: "Yusupov Shaxzod", emis: "—", phone: "+998 93 578-65-30", passport: "—", lcUp: "—", group: "101-guruh", direction: "Aniq fanlar", teacher: "Aziza Qodirova", balance: -700000, tag: "Faol", status: "Faol" },
+  { id: 2, name: "Abdullayev Umid", emis: "—", phone: "+998 94 737-32-62", passport: "—", lcUp: "—", group: "102-guruh", direction: "Aniq fanlar", teacher: "Nodir Ro‘ziyev", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 3, name: "Yusupov Vali", emis: "—", phone: "+998 91 170-99-29", passport: "—", lcUp: "—", group: "103-guruh", direction: "Tabiiy fanlar", teacher: "Gulnora Sobirova", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 4, name: "Nazarov Rustam", emis: "—", phone: "+998 88 785-34-10", passport: "—", lcUp: "—", group: "104-guruh", direction: "Tabiiy fanlar", teacher: "Jasur Tursunov", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 5, name: "Rahimov Umid", emis: "—", phone: "+998 33 311-43-90", passport: "—", lcUp: "—", group: "105-guruh", direction: "Filologiya", teacher: "Feruza Ismoilova", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 6, name: "Aliyeva Lola", emis: "—", phone: "+998 88 608-71-33", passport: "—", lcUp: "—", group: "106-guruh", direction: "Filologiya", teacher: "Bobur Hamidov", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 7, name: "Karimova Malika", emis: "—", phone: "+998 90 927-21-71", passport: "—", lcUp: "—", group: "107-guruh", direction: "IT va dasturlash", teacher: "Shahlo Yunusova", balance: -400000, tag: "Faol", status: "Faol" },
+  { id: 8, name: "Rahimov Otabek", emis: "—", phone: "+998 99 893-45-31", passport: "—", lcUp: "—", group: "108-guruh", direction: "IT va dasturlash", teacher: "Otabek Nurmatov", balance: 0, tag: "Faol", status: "Faol" },
+  { id: 9, name: "Yusupova Sevara", emis: "—", phone: "+998 91 280-80-20", passport: "—", lcUp: "—", group: "101-guruh", direction: "Aniq fanlar", teacher: "Aziza Qodirova", balance: 0, tag: "Yangi", status: "Faol" },
+  { id: 10, name: "Toshmatov Aziz", emis: "—", phone: "+998 97 111-22-33", passport: "—", lcUp: "—", group: "102-guruh", direction: "Aniq fanlar", teacher: "Nodir Ro‘ziyev", balance: -250000, tag: "Faol", status: "Faol" },
+];
+
+const money = (value) =>
+  new Intl.NumberFormat("uz-UZ").format(value);
+
+const uniqueValues = (students, key) =>
+  [...new Set(students.map((student) => student[key]).filter(Boolean))];
+
 export default function Students() {
-  return <div className="min-h-[60vh]" />;
+  const { dark } = useTheme();
+
+  const [students, setStudents] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : initialStudents;
+    } catch {
+      return initialStudents;
+    }
+  });
+
+  const [nameSearch, setNameSearch] = useState("");
+  const [phoneSearch, setPhoneSearch] = useState("");
+  const [groupFilter, setGroupFilter] = useState("");
+  const [directionFilter, setDirectionFilter] = useState("");
+  const [teacherFilter, setTeacherFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [debtorsOnly, setDebtorsOnly] = useState(false);
+
+  const [modal, setModal] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState(null);
+
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    group: "",
+    direction: "",
+    teacher: "",
+    passport: "",
+    emis: "",
+    balance: "0",
+    tag: "Faol",
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+    } catch (error) {
+      console.error("Talabalarni saqlashda xatolik:", error);
+    }
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    return students.filter((student) => {
+      const nameMatch = student.name
+        .toLowerCase()
+        .includes(nameSearch.toLowerCase());
+
+      const phoneMatch = student.phone
+        .toLowerCase()
+        .includes(phoneSearch.toLowerCase());
+
+      return (
+        nameMatch &&
+        phoneMatch &&
+        (!groupFilter || student.group === groupFilter) &&
+        (!directionFilter || student.direction === directionFilter) &&
+        (!teacherFilter || student.teacher === teacherFilter) &&
+        (!tagFilter || student.tag === tagFilter) &&
+        (!statusFilter || student.status === statusFilter) &&
+        (!debtorsOnly || student.balance < 0)
+      );
+    });
+  }, [
+    students,
+    nameSearch,
+    phoneSearch,
+    groupFilter,
+    directionFilter,
+    teacherFilter,
+    tagFilter,
+    statusFilter,
+    debtorsOnly,
+  ]);
+
+  const resetFilters = () => {
+    setNameSearch("");
+    setPhoneSearch("");
+    setGroupFilter("");
+    setDirectionFilter("");
+    setTeacherFilter("");
+    setTagFilter("");
+    setStatusFilter("");
+    setDebtorsOnly(false);
+  };
+
+  const addStudent = (event) => {
+    event.preventDefault();
+
+    if (!form.name.trim() || !form.phone.trim()) {
+      alert("Talabaning ismi va telefon raqamini kiriting.");
+      return;
+    }
+
+    const newStudent = {
+      id: Date.now(),
+      name: form.name.trim(),
+      emis: form.emis.trim() || "—",
+      phone: form.phone.trim(),
+      passport: form.passport.trim() || "—",
+      lcUp: "—",
+      group: form.group || "Guruh belgilanmagan",
+      direction: form.direction || "Belgilanmagan",
+      teacher: form.teacher || "Belgilanmagan",
+      balance: Number(form.balance) || 0,
+      tag: form.tag,
+      status: "Faol",
+    };
+
+    setStudents((current) => [newStudent, ...current]);
+    setForm({
+      name: "",
+      phone: "",
+      group: "",
+      direction: "",
+      teacher: "",
+      passport: "",
+      emis: "",
+      balance: "0",
+      tag: "Faol",
+    });
+    setModal("");
+  };
+
+  const deleteStudent = (student) => {
+    const confirmed = window.confirm(
+      `${student.name} ro‘yxatdan o‘chirilsinmi?`
+    );
+
+    if (confirmed) {
+      setStudents((current) =>
+        current.filter((item) => item.id !== student.id)
+      );
+    }
+  };
+
+  const exportCSV = () => {
+    const headers = [
+      "T/R",
+      "FISH",
+      "EMIS ID",
+      "TELEFON RAQAM",
+      "JSHSHIR / PASSPORT",
+      "LC-UP GURUH",
+      "GURUHLAR",
+      "BALANS",
+      "O‘QITUVCHILAR",
+    ];
+
+    const rows = filteredStudents.map((student, index) => [
+      index + 1,
+      student.name,
+      student.emis,
+      student.phone,
+      student.passport,
+      student.lcUp,
+      `${student.group} | ${student.direction}`,
+      student.balance,
+      student.teacher,
+    ]);
+
+    const csvCell = (value) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map(csvCell).join(";"))
+      .join("\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "topex-talabalar.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const openAddModal = () => {
+    setModal("add");
+  };
+
+  const openStudent = (student) => {
+    setSelectedStudent(student);
+    setModal("view");
+  };
+
+  return (
+    <div className={`students-page ${dark ? "dark" : ""}`}>
+      <div className="students-topbar">
+        <h1>Talabalar ro‘yxati</h1>
+
+        <div className="students-actions">
+          <button
+            className="student-action-btn"
+            onClick={() => setModal("sms")}
+          >
+            <MessageSquare size={16} />
+            SMS ({filteredStudents.length})
+          </button>
+
+          <button className="student-action-btn" onClick={exportCSV}>
+            <Download size={16} />
+            Eksport
+          </button>
+
+          <button
+            className="student-add-btn"
+            onClick={openAddModal}
+          >
+            <Plus size={17} />
+            Yangi talaba qo‘shish
+          </button>
+        </div>
+      </div>
+
+      <section className="students-panel">
+        <div className="students-filters">
+          <input
+            type="text"
+            placeholder="Ism bo‘yicha"
+            value={nameSearch}
+            onChange={(e) => setNameSearch(e.target.value)}
+          />
+
+          <input
+            type="text"
+            placeholder="Telefon raqam bo‘yicha"
+            value={phoneSearch}
+            onChange={(e) => setPhoneSearch(e.target.value)}
+          />
+
+          <select
+            value={groupFilter}
+            onChange={(e) => setGroupFilter(e.target.value)}
+          >
+            <option value="">Guruh tanlang</option>
+            {uniqueValues(students, "group").map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+
+          <select
+            value={directionFilter}
+            onChange={(e) => setDirectionFilter(e.target.value)}
+          >
+            <option value="">Yo‘nalish bo‘yicha</option>
+            {uniqueValues(students, "direction").map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+
+          <select
+            value={teacherFilter}
+            onChange={(e) => setTeacherFilter(e.target.value)}
+          >
+            <option value="">O‘qituvchi bo‘yicha</option>
+            {uniqueValues(students, "teacher").map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+
+          <select
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+          >
+            <option value="">Tag bo‘yicha</option>
+            {uniqueValues(students, "tag").map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">Barcha talabalar</option>
+            <option value="Faol">Faol talabalar</option>
+            <option value="Nofaol">Nofaol talabalar</option>
+          </select>
+        </div>
+
+        <div className="students-filter-bottom">
+          <label className="debtors-checkbox">
+            <input
+              type="checkbox"
+              checked={debtorsOnly}
+              onChange={(e) => setDebtorsOnly(e.target.checked)}
+            />
+            <span>Qarzdorlar</span>
+          </label>
+
+          <button className="students-reset-btn" onClick={resetFilters}>
+            <RotateCcw size={14} />
+            Tozalash
+          </button>
+        </div>
+
+        <div className="students-total">
+          Jami: {filteredStudents.length}
+        </div>
+
+        <div className="students-table-wrapper">
+          <table className="students-table">
+            <thead>
+              <tr>
+                <th>T/R</th>
+                <th>FISH</th>
+                <th>EMIS ID</th>
+                <th>TELEFON RAQAM</th>
+                <th>JSHSHIR / PASSPORT</th>
+                <th>LC-UP GURUH</th>
+                <th>GURUHLAR</th>
+                <th>BALANS</th>
+                <th>O‘QITUVCHILAR</th>
+                <th></th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredStudents.map((student, index) => (
+                <tr key={student.id}>
+                  <td>{index + 1}</td>
+
+                  <td>
+                    <button
+                      className="student-name-link"
+                      onClick={() => openStudent(student)}
+                    >
+                      {student.name}
+                    </button>
+                  </td>
+
+                  <td>{student.emis}</td>
+                  <td>{student.phone}</td>
+                  <td>{student.passport}</td>
+                  <td>{student.lcUp}</td>
+
+                  <td>
+                    <span className="student-group-badge">
+                      {student.group} | {student.direction}
+                    </span>
+                  </td>
+
+                  <td
+                    className={
+                      student.balance < 0
+                        ? "student-balance negative"
+                        : "student-balance positive"
+                    }
+                  >
+                    {money(student.balance)}
+                  </td>
+
+                  <td>{student.teacher}</td>
+
+                  <td>
+                    <div className="student-row-actions">
+                      <button
+                        title="Ko‘rish"
+                        onClick={() => openStudent(student)}
+                      >
+                        <Eye size={16} />
+                      </button>
+
+                      <button
+                        title="O‘chirish"
+                        onClick={() => deleteStudent(student)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredStudents.length === 0 && (
+                <tr>
+                  <td colSpan="10" className="students-no-results">
+                    Talabalar topilmadi.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {modal === "add" && (
+        <div className="student-modal-overlay" onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setModal("");
+        }}>
+          <form className="student-modal" onSubmit={addStudent}>
+            <div className="student-modal-header">
+              <h2>Yangi talaba qo‘shish</h2>
+              <button type="button" onClick={() => setModal("")}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="student-form-grid">
+              <label>
+                F.I.SH. *
+                <input
+                  required
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
+                  placeholder="Talaba ismi"
+                />
+              </label>
+
+              <label>
+                Telefon raqami *
+                <input
+                  required
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm({ ...form, phone: e.target.value })
+                  }
+                  placeholder="+998 90 123-45-67"
+                />
+              </label>
+
+              <label>
+                EMIS ID
+                <input
+                  value={form.emis}
+                  onChange={(e) =>
+                    setForm({ ...form, emis: e.target.value })
+                  }
+                  placeholder="EMIS ID"
+                />
+              </label>
+
+              <label>
+                JSHSHIR / Passport
+                <input
+                  value={form.passport}
+                  onChange={(e) =>
+                    setForm({ ...form, passport: e.target.value })
+                  }
+                  placeholder="Passport raqami"
+                />
+              </label>
+
+              <label>
+                Guruh
+                <input
+                  value={form.group}
+                  onChange={(e) =>
+                    setForm({ ...form, group: e.target.value })
+                  }
+                  placeholder="Masalan: 101-guruh"
+                />
+              </label>
+
+              <label>
+                Yo‘nalish
+                <input
+                  value={form.direction}
+                  onChange={(e) =>
+                    setForm({ ...form, direction: e.target.value })
+                  }
+                  placeholder="Yo‘nalish nomi"
+                />
+              </label>
+
+              <label>
+                O‘qituvchi
+                <input
+                  value={form.teacher}
+                  onChange={(e) =>
+                    setForm({ ...form, teacher: e.target.value })
+                  }
+                  placeholder="O‘qituvchi ismi"
+                />
+              </label>
+
+              <label>
+                Balans
+                <input
+                  type="number"
+                  value={form.balance}
+                  onChange={(e) =>
+                    setForm({ ...form, balance: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="student-modal-footer">
+              <button
+                type="button"
+                className="student-cancel-btn"
+                onClick={() => setModal("")}
+              >
+                Bekor qilish
+              </button>
+
+              <button type="submit" className="student-save-btn">
+                Talabani saqlash
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {modal === "view" && selectedStudent && (
+        <div className="student-modal-overlay" onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setModal("");
+        }}>
+          <div className="student-modal student-detail-modal">
+            <div className="student-modal-header">
+              <h2>Talaba ma’lumotlari</h2>
+              <button onClick={() => setModal("")}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="student-detail-list">
+              <p><b>F.I.SH.:</b> {selectedStudent.name}</p>
+              <p><b>Telefon:</b> {selectedStudent.phone}</p>
+              <p><b>EMIS ID:</b> {selectedStudent.emis}</p>
+              <p><b>Passport:</b> {selectedStudent.passport}</p>
+              <p><b>Guruh:</b> {selectedStudent.group}</p>
+              <p><b>Yo‘nalish:</b> {selectedStudent.direction}</p>
+              <p><b>O‘qituvchi:</b> {selectedStudent.teacher}</p>
+              <p><b>Balans:</b> {money(selectedStudent.balance)} so‘m</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal === "sms" && (
+        <div className="student-modal-overlay" onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setModal("");
+        }}>
+          <div className="student-modal">
+            <div className="student-modal-header">
+              <h2>SMS yuborish</h2>
+              <button onClick={() => setModal("")}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <p className="student-sms-info">
+              Tanlangan filtr bo‘yicha {filteredStudents.length} ta
+              talaba ro‘yxati tayyor.
+            </p>
+
+            <textarea
+              className="student-sms-textarea"
+              placeholder="SMS matnini kiriting..."
+              rows={4}
+            />
+
+            <div className="student-modal-footer">
+              <button
+                className="student-cancel-btn"
+                onClick={() => setModal("")}
+              >
+                Yopish
+              </button>
+              <button
+                className="student-save-btn"
+                onClick={() =>
+                  alert("SMS yuborish uchun SMS xizmatining API ulanishi kerak.")
+                }
+              >
+                SMS yuborish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
