@@ -293,6 +293,7 @@
 
 .students-table tbody td {
   padding: 10px 12px;
+  border-bottom: 1px solid #e4e9f0;
   color: #334155;
   vertical-align: middle;
 }
@@ -324,8 +325,8 @@
   display: inline-block;
   padding: 4px 8px;
   border-radius: 999px;
-  background: #eef4ff;
-  color: #1d4ed8;
+  background: #dcfce7;
+  color: #166534;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -774,6 +775,7 @@
 
 .students-page.dark .students-table tbody td {
   background: transparent;
+  border-bottom: 1px solid #223044;
   color: #f8fafc;
 }
 
@@ -786,8 +788,8 @@
 }
 
 .students-page.dark .student-group-badge {
-  background: rgba(59, 130, 246, 0.2);
-  color: #f8fafc;
+  background: #14532d;
+  color: #dcfce7;
 }
 
 .students-page.dark .student-balance.negative {
