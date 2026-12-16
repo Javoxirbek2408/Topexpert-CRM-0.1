@@ -1,4 +1,4 @@
-import { S, api, load, loadArchive, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal } from './core.js';
+import { S, api, load, loadArchive, stBadge, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, todayISO, editModal } from './core.js';
 import { crudPage } from './crud.js';
 
 // ---- Arxiv (arxivlangan yozuvlarni ko'rish / tiklash / butunlay o'chirish)
@@ -7,7 +7,7 @@ const ARCH = {
   student: { col: 'students', title: 'Talabalar arxivi', cols: [['FISH', r => r.fullname], ['Telefon raqam', r => r.phone], ['Balans', r => money(r.balance)]] },
   teachers: { col: 'teachers', title: "O'qituvchilar arxivi", cols: [['FISH', r => r.fullname], ['Telefon', r => r.phone], ['Ish haqi', r => r.salary], ['Maosh turi', r => r.salaryType]] },
   worker: { col: 'workers', title: 'Xodimlar arxivi', cols: [['FISH', r => r.fullname], ['Ish haqi', r => money(r.salary)], ['Maosh turi', r => r.salaryType], ['Lavozim', r => nameOf('roles', r.roleId)]] },
-  groups: { col: 'groups', title: 'Guruhlar arxivi', cols: [['Nomi', r => r.name], ['Narx', r => money(r.price)], ['Dars vaqti', r => `${r.timeFrom}-${r.timeTo}`], ["Yo'nalish", r => nameOf('directions', r.directionId)], ["Sinf rahbari", r => nameOf('teachers', r.teacherId, 'fullname')], ['Kunlar', r => (r.days || []).join(', ')]] },
+  groups: { col: 'groups', title: 'Guruhlar arxivi', cols: [['Nomi', r => r.name], ["Yo'nalish", r => nameOf('directions', r.directionId)], ['Kunlar', r => (r.days || []).join(', ')]] },
   payments: { col: 'payments', title: "To'lovlar arxivi", cols: [['Sana', r => fdate(r.date)], ['FISH', r => nameOf('students', r.studentId, 'fullname')], ['Narx', r => money(r.amount)], ["To'lov usuli", r => nameOf('paymentTypes', r.methodId)], ['Guruh', r => nameOf('groups', r.groupId)]] },
   expenses: { col: 'expenses', title: 'Xarajatlar arxivi', cols: [['Sabab', r => r.reason], ['Tur', r => nameOf('expenseCategories', r.categoryId)], ['Sana', r => fdate(r.date)], ['Narx', r => money(r.amount)]] },
   incomes: { col: 'incomes', title: "Qo'shimcha daromadlar arxivi", cols: [['Narx', r => money(r.amount)], ['Sana', r => fdate(r.date)], ['Daromad turi', r => r.product], ['Xaridor', r => r.buyer], ['Izoh', r => r.note]] },
@@ -21,7 +21,7 @@ export async function archivePage(root, { kind }) {
   const draw = () => {
     let rows = (S.arch[cfg.col] || []).slice().sort((a, b) => String(b._archivedAt).localeCompare(String(a._archivedAt)));
     if (q) rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
-    const cols = [{ label: 'T/r', render: (r, i) => i }, ...cfg.cols.map(([l, f]) => ({ label: l, render: r => esc(f(r) ?? '') })), { label: "O'chirilgan sana", render: r => fdate(r._archivedAt) }, { label: 'Harakatlar', render: r => `<button class="btn sm ok" data-rest="${r.id}">Tiklash</button> <button class="btn sm danger" data-hard="${r.id}">${ico('trash')}</button>`, csv: () => '' }];
+    const cols = [{ label: 'T/r', render: (r, i) => i }, ...cfg.cols.map(([l, f]) => ({ label: l, render: r => esc(f(r) ?? '') })), ...(cfg.col === 'students' ? [{ label: 'Status', render: () => stBadge('Chetlashgan'), csv: () => 'Chetlashgan' }] : []), { label: "O'chirilgan sana", render: r => fdate(r._archivedAt) }, { label: 'Harakatlar', render: r => `<button class="btn sm ok" data-rest="${r.id}">Tiklash</button> <button class="btn sm danger" data-hard="${r.id}">${ico('trash')}</button>`, csv: () => '' }];
     root.innerHTML = `<div class="page-head"><h2>${cfg.title}</h2><div class="sp"></div><button class="btn" data-exp>${ico('download')} Eksport</button></div><div class="card"><div class="filters"><input data-q placeholder="Qidirish..." value="${esc(q)}"></div>${table({ id: 'arch' + kind, cols, rows, empty: 'Arxiv bo\'sh' })}</div>`;
     tableEvents(root, draw);
     root.querySelector('[data-q]').oninput = e => { q = e.target.value; const p = e.target.selectionStart; draw(); const n = root.querySelector('[data-q]'); n.focus(); n.setSelectionRange(p, p); };

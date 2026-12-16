@@ -4,46 +4,57 @@ import { students, studentDetail } from './students.js';
 import { groups, groupDetail } from './groups.js';
 import { teachers, teacherDetail } from './teachers.js';
 import { directions } from './directions.js';
+import { schedule } from './schedule.js';
+import { contractTemplatePage } from './contracts.js';
 import * as F from './finance.js';
 import * as T from './settings.js';
 import * as R from './reports.js';
 import * as M from './misc.js';
 
+// Asosiy menyu (foydalanuvchi tasdiqlagan, 2026-12-14): 7 ta bo'lim
+const FIN = { title: 'Moliya', items: [['Moliya dashboard', '/finance/dashboard'], ["To'lovlar", '/finance/payments'], ['Xarajatlar', '/finance/expenses'], ['Qarzdorlik', '/finance/debtors'], ['Ish haqi', '/finance/salaries'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus'], ["Payme/Click to'lovlar", '/finance/online']] };
 export const NAV = [
   { key: 'dash', label: 'Dashboard', icon: 'home', href: '/' },
-  { key: 'lids', label: 'Lidlar', icon: 'list', href: '/lids' },
-  { key: 'students', label: 'Talabalar', icon: 'grad', href: '/students' },
-  { key: 'directions', label: "Yo'nalishlar", icon: 'book', href: '/directions' },
-  { key: 'groups', label: 'Guruhlar', icon: 'layers', href: '/groups' },
-  { key: 'teachers', label: "O'qituvchilar", icon: 'user', href: '/teachers' },
-  { key: 'finance', label: 'Moliya', icon: 'money', groups: [{ items: [['Kassa', '/finance/kassa'], ["To'lovlar", '/finance/payments'], ["Qo'shimcha daromadlar", '/finance/incomes'], ['Xarajatlar', '/finance/expenses'], ['Ish haqi', '/finance/salaries'], ['Qarzdorlar', '/finance/debtors'], ['Ustama va KPI', '/finance/kpi'], ['Bonus va jarima', '/finance/bonus']] }] },
-  { key: 'settings', label: 'Sozlamalar', icon: 'gear', groups: [
-    { items: [['Umumiy sozlamalar', '/settings/general']] },
-    { title: 'Ofis', items: [['Lavozimlar', '/settings/roles'], ['Xodimlar', '/settings/workers'], ['Xonalar', '/settings/rooms'], ['Bayram kunlari', '/settings/holidays'], ['Chek sozlama', '/settings/print'], ["To'lov turlari", '/settings/payment-types'], ['Sabablar', '/settings/reasons'], ['Teglar', '/settings/tags'], ['Chegirma turlari', '/settings/discount-categories']] },
-    { title: "O'quv bo'limi", items: [['Fanlar', '/settings/courses'], ['Daraja testi', '/settings/level-test'], ['Ballar & Tangalar', '/settings/coins'], ['Imtihon shablonlar', '/settings/exam-templates'], ['Modullar', '/settings/modules'], ["Lug'atlar", '/settings/vocab'], ['Kutubxona', '/settings/library']] },
-    { title: 'SMS', items: [['Sms sotib olish', '/settings/buy-sms'], ['Shablonlar', '/settings/sms-templates'], ['Auto sms', '/settings/auto-sms'], ['Chat sozlamalari', '/settings/chat']] },
-    { title: 'Formalar', items: [['Oddiy forma', '/settings/forms-simple'], ['Lid formalar', '/settings/forms-lid'], ["O'qituvchi formasi", '/settings/forms-teacher'], ['Xodim formalari', '/settings/forms-worker'], ['Referral formalar', '/settings/referral']] },
-    { title: 'Boshqa', items: [['Billing', '/billing'], ['Integratsiya', '/settings/integration'], ['Yangiliklar', '/settings/news'], ['Tadbirlar', '/settings/events'], ['Student app', '/settings/student-app'], ['Bot: ota-ona', '/settings/bot'], ['Bot: hisobot xodimlar', '/settings/bot-report'], ["Bot: ko'rishlar", '/settings/bot-permission']] },
-  ] },
-  { key: 'reports', label: 'Hisobotlar', icon: 'chart', groups: [
+  // 2. BOSHQARUV: barcha hisobotlar
+  { key: 'boss', label: 'Boshqaruv', icon: 'chart', groups: [
     { title: 'Moliyaviy hisobotlar', items: [['Pul oqimi', '/reports/cashflow'], ['Ish haqi ulushi tahlili', '/reports/salary-share'], ['Xarajatlar tahlili', '/reports/expense-analysis'], ["Qo'shimcha daromadlar tahlili", '/reports/income-analysis'], ['Chegirmalar tahlili', '/reports/discounts'], ["Yo'nalish bo'yicha daromad", '/reports/course-income']] },
     { title: "O'quvchilar hisobotlari", items: [['Ballar hisoboti', '/reports/scores'], ['Davomat umumiy hisobot', '/reports/attendance'], ["Xavfli o'quvchilar", '/reports/risky'], ['Guruhdan chiqish sabablari', '/reports/leavers'], ['Retention', '/reports/retention'], ['Imtihon hisoboti', '/reports/exams'], ['Tanga/Kristal hisoboti', '/reports/coins']] },
     { title: 'Lid hisobotlari', items: [['Lid hisobotlari', '/reports/lids'], ["Yo'qotish sabablari", '/reports/lost-lids'], ['Oylik oqim', '/reports/seasonal'], ['Lid manbalari', '/reports/lid-forms']] },
-    { title: "O'qituvchilar", items: [['Samaradorlik reytingi', '/reports/teacher-rating'], ['Ustozlar samaradorligi', '/reports/teacher-efficiency'], ['Davomat sifati', '/reports/attendance-quality'], ['Guruh dolzarbligi', '/reports/group-relevance'], ['Imtihon va baholar sifati', '/reports/exam-quality']] },
-    { title: 'Kommunikatsiya', items: [['SMS va xabarlar', '/reports/sms'], ["Qo'ng'iroqlar tahlili", '/reports/calls'], ['Telegram bot aktivligi', '/reports/telegram'], ['Student app aktivligi', '/reports/student-app'], ['Takliflar', '/reports/suggestions']] },
-    { title: 'Tizim', items: [['Xodimlar faollik hisoboti', '/reports/worker-activity'], ['Xodimlar davomati (hisobot)', '/reports/worker-time'], ['Vazifalar bajarish hisoboti', '/reports/tasks-completion']] },
+    { title: "O'qituvchilar hisobotlari", items: [['Samaradorlik reytingi', '/reports/teacher-rating'], ['Ustozlar samaradorligi', '/reports/teacher-efficiency'], ['Davomat sifati', '/reports/attendance-quality'], ['Guruh dolzarbligi', '/reports/group-relevance'], ['Imtihon va baholar sifati', '/reports/exam-quality']] },
+    { title: 'Kommunikatsiya hisobotlari', items: [['SMS va xabarlar', '/reports/sms'], ["Qo'ng'iroqlar tahlili", '/reports/calls'], ['Telegram bot aktivligi', '/reports/telegram'], ['Student app aktivligi', '/reports/student-app'], ['Takliflar', '/reports/suggestions']] },
+    { title: 'Tizim hisobotlari', items: [['Xodimlar faollik hisoboti', '/reports/worker-activity'], ['Xodimlar davomati (hisobot)', '/reports/worker-time'], ['Vazifalar bajarish hisoboti', '/reports/tasks-completion']] },
   ] },
-  { key: 'wa', label: 'Xodimlar davomati', icon: 'users', href: '/worker-attendance' },
-  { key: 'archive', label: 'Arxiv', icon: 'archive', groups: [{ items: M.ARCH_ITEMS.map(([l, k]) => [l, '/archive/' + k]) }] },
-  { key: 'market', label: 'Market', icon: 'cart', href: '/market' },
+  // MOLIYA: alohida bo'lim (foydalanuvchi talabi)
+  { key: 'finance', label: 'Moliya', icon: 'money', groups: [FIN] },
+  // 3. SOTUV: lidlar
+  { key: 'sales', label: "Sotuv bo'limi", icon: 'list', groups: [{ title: "Sotuv bo'limi", items: [['Lidlar', '/lids']] }] },
+  // 4. MARKETING: SMS, lid/referral formalar, yangiliklar, tadbirlar
+  { key: 'mkt', label: "Marketing bo'limi", icon: 'mail', groups: [
+    { title: 'SMS', items: [['Sms sotib olish', '/settings/buy-sms'], ['SMS shablonlar', '/settings/sms-templates'], ['Auto sms', '/settings/auto-sms']] },
+    { title: 'Formalar', items: [['Lid formalar', '/settings/forms-lid'], ['Referral formalar', '/settings/referral']] },
+    { title: 'Kontent', items: [['Yangiliklar', '/settings/news'], ['Tadbirlar', '/settings/events']] },
+  ] },
+  // 5. O'QUV BO'LIMI
+  { key: 'study', label: "O'quv bo'limi", icon: 'layers', groups: [{ title: "O'quv bo'limi", items: [["Yo'nalishlar", '/directions'], ['Guruhlar', '/groups'], ['Dars jadvali', '/schedule'], ['Fanlar', '/settings/courses'], ['Xonalar', '/settings/rooms'], ['Talabalar', '/students']] }] },
+  // 6. HR: o'qituvchilar, xodimlar davomati
+  { key: 'hr', label: "HR bo'limi", icon: 'users', groups: [{ title: "HR bo'limi", items: [["O'qituvchilar", '/teachers'], ['Xodimlar davomati', '/worker-attendance'], ['Xodimlar', '/settings/workers'], ['Lavozimlar', '/settings/roles']] }] },
+  // 7. TEXNIK: sozlamalar, arxiv, market
+  { key: 'tech', label: "Texnik bo'lim", icon: 'gear', groups: [
+    { title: 'Sozlamalar', items: [['Umumiy sozlamalar', '/settings/general'], ['Bayram kunlari', '/settings/holidays'], ['Chek sozlama', '/settings/print'], ['Shartnoma shabloni', '/settings/contract'], ["To'lov turlari", '/settings/payment-types'], ['Sabablar', '/settings/reasons'], ['Teglar', '/settings/tags'], ['Chegirma turlari', '/settings/discount-categories']] },
+    { title: "O'quv sozlamalari", items: [['Daraja testi', '/settings/level-test'], ['Ballar & Tangalar', '/settings/coins'], ['Imtihon shablonlar', '/settings/exam-templates'], ['Modullar', '/settings/modules'], ["Lug'atlar", '/settings/vocab'], ['Kutubxona', '/settings/library']] },
+    { title: 'Formalar va chat', items: [['Oddiy forma', '/settings/forms-simple'], ["O'qituvchi formasi", '/settings/forms-teacher'], ['Xodim formalari', '/settings/forms-worker'], ['Chat sozlamalari', '/settings/chat']] },
+    { title: 'Integratsiya va botlar', items: [['Billing', '/billing'], ['Integratsiya', '/settings/integration'], ['Student app', '/settings/student-app'], ['Bot: ota-ona', '/settings/bot'], ['Bot: hisobot xodimlar', '/settings/bot-report'], ["Bot: ko'rishlar", '/settings/bot-permission']] },
+    { title: 'Arxiv', items: M.ARCH_ITEMS.map(([l, k]) => [l, '/archive/' + k]) },
+    { title: 'Market', items: [['Market', '/market']] },
+  ] },
 ];
 
 export const routes = {
   '/': dashboard, '/lids': lids,
   '/students': students, '/students/:id': studentDetail,
-  '/directions': directions, '/groups': groups, '/groups/:id': groupDetail,
+  '/directions': directions, '/schedule': schedule, '/settings/contract': contractTemplatePage, '/groups': groups, '/groups/:id': groupDetail,
   '/teachers': teachers, '/teachers/:id': teacherDetail,
-  '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
+  '/finance/dashboard': F.financeDash, '/finance/online': F.onlinePayments, '/finance/kassa': F.kassa, '/finance/payments': F.payments, '/finance/incomes': F.incomes, '/finance/expenses': F.expenses, '/finance/salaries': F.salaries, '/finance/debtors': F.debtors, '/finance/kpi': F.kpi, '/finance/bonus': F.bonusFine,
   '/settings/general': T.general, '/settings/roles': T.roles, '/settings/workers': T.workers, '/settings/rooms': T.rooms, '/settings/holidays': T.holidays, '/settings/print': T.printSettings, '/settings/payment-types': T.paymentTypes, '/settings/reasons': T.reasons, '/settings/tags': T.tags, '/settings/discount-categories': T.discountCats,
   '/settings/courses': T.courses, '/settings/level-test': T.levelTest, '/settings/coins': T.coins, '/settings/exam-templates': T.examTemplates, '/settings/modules': T.modulesPage, '/settings/vocab': T.vocab, '/settings/library': T.library,
   '/settings/buy-sms': T.buySms, '/settings/sms-templates': T.smsTemplates, '/settings/auto-sms': T.autoSms, '/settings/chat': T.chatSettings,

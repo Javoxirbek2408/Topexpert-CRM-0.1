@@ -138,6 +138,8 @@ export function exportCSV(name, cols, rows) {
 export const studentGroups = sid => S.data.enrollments.filter(e => e.studentId === sid).map(e => ({ ...e, group: by('groups', e.groupId) })).filter(e => e.group);
 export const groupSubjects = gid => (S.data.classSubjects || []).filter(x => x.groupId === gid);
 // O'qituvchi dars beradigan guruhlar: sinf rahbari yoki fan o'qituvchisi
+// Guruh narxi yo'nalishdan olinadi (eski guruhlarda g.price bo'lsa — zaxira)
+export const groupPrice = g => Number(by('directions', g?.directionId)?.price) || Number(g?.price) || 0;
 export const teacherGroupIds = tid => { const s = new Set(S.data.groups.filter(g => g.teacherId === tid).map(g => g.id)); (S.data.classSubjects || []).forEach(x => { if (x.teacherId === tid || (x.split && x.teacherIdB === tid)) s.add(x.groupId); }); return s; };
 // Guruh to'lovlaridan o'qituvchi ulushi koeffitsienti (fan soatlari nisbati)
 export const teacherWeight = (tid, gid) => { const cs = groupSubjects(gid); if (!cs.length) return by('groups', gid)?.teacherId === tid ? 1 : 0; const H = x => Number(x.hours) || 1; const tot = cs.reduce((t, x) => t + H(x), 0); const mine = cs.reduce((t, x) => t + (x.split ? H(x) * ((x.teacherId === tid ? 0.5 : 0) + (x.teacherIdB === tid ? 0.5 : 0)) : (x.teacherId === tid ? H(x) : 0)), 0); return mine / tot; };
@@ -171,12 +173,25 @@ export function rangeFor(kind) {
   if (kind === 'week') return [addDays(t, -6), t];
   const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 2).toISOString().slice(0, 10).replace(/-\d\d$/, '-01'), t];
 }
-export function studentStatus(sid) {
+// O'quvchi statuslari (foydalanuvchi talabi, 2026-12-14): nom -> [matn rangi, fon]
+export const STU_ST = { "O'qimoqda": ['#15803d', '#dcfce7'], "Akademik ta'til": ['#c2410c', '#ffedd5'], 'Boshqa': ['#475569', '#e2e8f0'], 'Sinov darsida': ['#0369a1', '#e0f2fe'], 'Chetlashgan': ['#b91c1c', '#fee2e2'], 'Akademik qarzdor': ['#7e22ce', '#f3e8ff'] };
+// Akademik qarzdorlik — o'qishdagi (fan bo'yicha) qarz; moliyaviy balansga BOG'LIQ EMAS
+export const isAcadDebt = s => !!(s && s.acadDebt && (s.acadDebt.courses || []).length);
+export const stBadge = s => { const c = STU_ST[s] || STU_ST.Boshqa; return `<span class="badge" style="color:${c[0]};background:${c[1]};white-space:nowrap">● ${esc(s)}</span>`; };
+// Guruhdagi holat (enrollment.status) nomlari
+export const ENR_LABEL = { Aktiv: "O'qimoqda", Sinov: 'Sinov darsida', Muzlatilgan: "Akademik ta'til" };
+// Status avtomatik aniqlanadi:
+//  arxivda -> Chetlashgan; akademik ta'til buyrug'i bor -> Akademik ta'til;
+//  guruhda aktiv -> O'qimoqda; faqat sinovda -> Sinov darsida; aks holda (yangi qo'shilgan) -> Boshqa
+export function studentStatus(sid, rec) {
+  const s = rec || by('students', sid);
+  if (!s || s._archivedAt || s.archived) return 'Chetlashgan';
+  if (s.leave && s.leave.orderNo) return "Akademik ta'til";
   const es = S.data.enrollments.filter(e => e.studentId === sid);
-  if (es.some(e => e.status === 'Aktiv')) return 'Aktiv';
-  if (es.some(e => e.status === 'Sinov')) return 'Sinov';
-  if (es.some(e => e.status === 'Muzlatilgan')) return 'Muzlatilgan';
-  return 'Guruhsiz';
+  if (es.some(e => e.status === 'Aktiv')) return "O'qimoqda";
+  if (es.some(e => e.status === 'Sinov')) return 'Sinov darsida';
+  if (es.some(e => e.status === 'Muzlatilgan')) return "Akademik ta'til";
+  return 'Boshqa';
 }
 export function lessonDates(group, year, month) {
   const out = []; const days = group.days || []; const n = new Date(year, month + 1, 0).getDate();

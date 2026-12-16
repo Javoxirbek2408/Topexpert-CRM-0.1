@@ -1,14 +1,12 @@
-import { S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum } from './core.js';
+import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, groupStudents, groupSubjects, teacherGroupIds, subOf, scoreOf, thresholdOf, levelOf, balanceSubgroups, api, load, lessonDates, todayISO, MONTHS, DAYS, sum } from './core.js';
 import { addToGroupModal, removeFromGroup, discountModal, payModal, statusBadge, balHTML } from './actions.js';
 import { smsModal } from './lids.js';
 
+const tgUrl = v => /^https?:/.test(v) ? v : 'https://t.me/' + String(v).replace(/^@|^t\.me\//, '');
 export const groupFields = () => [
   { key: 'name', label: 'Guruh (sinf) nomi', required: true, placeholder: 'Masalan: 101-guruh' },
   { key: 'directionId', label: "Yo'nalish", type: 'select', ref: 'directions', required: true },
-  { key: 'teacherId', label: 'Sinf rahbari', type: 'select', ref: 'teachers', refLabel: 'fullname' },
-  { key: 'price', label: "Oylik to'lov (har bir o'quvchi uchun)", type: 'number', required: true },
-  { key: 'roomId', label: 'Sinf xonasi', type: 'select', ref: 'rooms' },
-  { key: 'timeFrom', label: 'Dars boshlanishi', type: 'time', required: true }, { key: 'timeTo', label: 'Dars tugashi', type: 'time', required: true },
+  { key: 'telegram', label: 'Telegram guruhi', placeholder: 'https://t.me/... yoki @guruh' },
   { key: 'startDate', label: "O'quv yili boshlanishi", type: 'date' }, { key: 'endDate', label: "O'quv yili tugashi", type: 'date' },
   { key: 'days', label: 'Dars kunlari', type: 'days' },
   { key: 'note', label: 'Izoh', type: 'textarea' },
@@ -29,7 +27,6 @@ export function groupModal(rec = {}, after) {
   ov.querySelector('[data-pre="odd"]').onclick = () => set(['Dushanba', 'Chorshanba', 'Juma']);
   ov.querySelector('[data-pre="even"]').onclick = () => set(['Seshanba', 'Payshanba', 'Shanba']);
   ov.querySelector('[data-pre="all"]').onclick = () => set(['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']);
-  ov.querySelector('[name=directionId]').onchange = e => { const d = by('directions', e.target.value); const p = ov.querySelector('[name=price]'); if (d?.price && !p.value) p.value = d.price; };
 }
 
 // Guruhga fan biriktirish
@@ -66,21 +63,19 @@ export function groups(root) {
     if (st.q) rows = rows.filter(g => g.name.toLowerCase().includes(st.q.toLowerCase()));
     if (st.direction) rows = rows.filter(g => String(g.directionId) === st.direction);
     if (st.teacher) rows = rows.filter(g => teacherGroupIds(Number(st.teacher)).has(g.id));
-    if (st.room) rows = rows.filter(g => String(g.roomId) === st.room);
     if (st.day) rows = rows.filter(g => (g.days || []).includes(st.day));
     const cols = [
       { label: 'T/r', render: (r, i) => i },
       { label: 'Guruh (sinf)', sort: r => r.name, render: r => { const n = groupStudents(r.id).length; return `<a href="#/groups/${r.id}" style="color:var(--primary)">${esc(r.name)}</a> <span class="badge ok" title="O'quvchilar soni">${n}</span>`; }, csv: r => r.name },
       { label: "Yo'nalish", sort: r => nameOf('directions', r.directionId), render: r => esc(nameOf('directions', r.directionId)), csv: r => nameOf('directions', r.directionId) },
       { label: 'Fanlar', render: r => { const cs = groupSubjects(r.id); return cs.length ? `<span title="${esc(cs.map(x => nameOf('courses', x.courseId)).join(', '))}"><span class="badge pri">${cs.length} ta fan</span></span>` : '<span class="muted">biriktirilmagan</span>'; }, csv: r => groupSubjects(r.id).map(x => nameOf('courses', x.courseId)).join(', ') },
-      { label: 'Sinf rahbari', render: r => `${esc(nameOf('teachers', r.teacherId, 'fullname'))}<br><small class="muted">${money(r.price)} so'm / oy</small>`, csv: r => nameOf('teachers', r.teacherId, 'fullname') },
-      { label: 'Dars vaqti', sort: r => r.timeFrom, render: r => `${r.timeFrom} - ${r.timeTo}<br><small class="muted">${esc(nameOf('rooms', r.roomId))}</small>`, csv: r => `${r.timeFrom}-${r.timeTo}` },
+      { label: 'Telegram guruhi', render: r => r.telegram ? `<a href="${esc(tgUrl(r.telegram))}" target="_blank">${esc(r.telegram)}</a>` : '<span class="muted">—</span>', csv: r => r.telegram || '' },
       { label: 'Dars kunlari', render: r => (r.days || []).map(d => `<span class="tagc">${d.slice(0, 2)}</span>`).join(''), csv: r => (r.days || []).join(', ') },
       { label: '', render: r => `<button class="btn sm" data-ed="${r.id}">${ico('edit')}</button> <button class="btn sm" data-del="${r.id}">${ico('trash')}</button>`, csv: () => '' },
     ];
     const sel = (k, label, opts) => `<select data-f="${k}"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o.value)}" ${String(st[k]) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
     root.innerHTML = `<div class="page-head"><h2>Guruhlar (sinflar) ro'yxati</h2><div class="sp"></div><button class="btn" data-exp>${ico('download')} Excelga eksport qilish</button><button class="btn primary" data-add>${ico('plus')} Yangi guruh ochish</button></div>
-      <div class="card"><div class="filters"><input data-f="q" placeholder="Guruh nomi" value="${esc(st.q)}">${sel('direction', "Yo'nalish bo'yicha", S.data.directions.map(c => ({ value: c.id, label: c.name })))}${sel('teacher', "O'qituvchi bo'yicha", S.data.teachers.map(c => ({ value: c.id, label: c.fullname })))}${sel('room', "Xona bo'yicha", S.data.rooms.map(c => ({ value: c.id, label: c.name })))}${sel('day', "Kun bo'yicha", DAYS.map(d => ({ value: d, label: d })))}<button class="btn" data-clr>Tozalash</button></div>
+      <div class="card"><div class="filters"><input data-f="q" placeholder="Guruh nomi" value="${esc(st.q)}">${sel('direction', "Yo'nalish bo'yicha", S.data.directions.map(c => ({ value: c.id, label: c.name })))}${sel('teacher', "O'qituvchi bo'yicha", S.data.teachers.map(c => ({ value: c.id, label: c.fullname })))}${sel('day', "Kun bo'yicha", DAYS.map(d => ({ value: d, label: d })))}<button class="btn" data-clr>Tozalash</button></div>
       ${table({ id: 'groups', cols, rows, perPage: 25 })}</div>`;
     tableEvents(root, draw);
     root.querySelectorAll('[data-f]').forEach(i => { i[i.tagName === 'SELECT' ? 'onchange' : 'oninput'] = e => { st[i.dataset.f] = e.target.value; resetPage('groups'); const p = e.target.selectionStart; draw(); if (i.tagName !== 'SELECT') { const n = root.querySelector(`[data-f="${i.dataset.f}"]`); n.focus(); n.setSelectionRange(p, p); } }; });
@@ -135,7 +130,7 @@ export function groupDetail(root, { id }) {
     if (tab === 'note') panel = `<div class="fld"><label>Guruh haqida izoh</label><textarea id="gn" rows="6">${esc(g.note || '')}</textarea></div><button class="btn primary" id="gnb" style="margin-top:8px">Saqlash</button>`;
     const dot = e => e.status === 'Sinov' ? '#06b6d4' : e.status === 'Muzlatilgan' ? '#facc15' : e.student.balance < 0 ? '#ef4444' : '#22c55e';
     root.innerHTML = `<div class="split"><div class="stack"><div class="card"><div style="display:flex;justify-content:space-between"><h3 style="font-size:16px">${esc(g.name)}</h3><button class="btn sm" data-edit>${ico('edit')}</button></div>
-        <div style="margin-top:8px;font-size:13px;line-height:1.7"><div><b>Yo'nalish:</b> ${esc(nameOf('directions', g.directionId))}</div><div><b>Sinf rahbari:</b> ${g.teacherId ? `<a href="#/teachers/${g.teacherId}" style="color:var(--info)">${esc(nameOf('teachers', g.teacherId, 'fullname'))}</a>` : '—'}</div><div><b>Oylik to'lov:</b> ${som(g.price)}</div><div><b>Vaqt:</b> ${g.timeFrom} - ${g.timeTo}</div><div><b>Fanlar:</b> ${groupSubjects(g.id).map(x => `<span class="tagc">${esc(nameOf('courses', x.courseId))}${x.split ? ' (A/B)' : ''}</span>`).join('') || '—'}</div><div><b>Boshlanish sanasi:</b> ${fdate(g.startDate)}</div><div><b>Tugash sanasi:</b> ${fdate(g.endDate)}</div><div><b>Xona:</b> ${esc(nameOf('rooms', g.roomId))}</div><div><b>Dars kunlari:</b> ${(g.days || []).map(d => `<span style="color:var(--info)">${d}</span>`).join(', ')}</div></div>
+        <div style="margin-top:8px;font-size:13px;line-height:1.7"><div><b>Yo'nalish:</b> ${esc(nameOf('directions', g.directionId))}</div><div><b>To'lov (yo'nalish bo'yicha):</b> ${som(groupPrice(g))}</div><div><b>Fanlar:</b> ${groupSubjects(g.id).map(x => `<span class="tagc">${esc(nameOf('courses', x.courseId))}${x.split ? ' (A/B)' : ''}</span>`).join('') || '—'}</div><div><b>Boshlanish sanasi:</b> ${fdate(g.startDate)}</div><div><b>Tugash sanasi:</b> ${fdate(g.endDate)}</div>${g.telegram ? `<div><b>Telegram guruhi:</b> <a href="${esc(tgUrl(g.telegram))}" target="_blank">${esc(g.telegram)}</a></div>` : ''}<div><b>Dars kunlari:</b> ${(g.days || []).map(d => `<span style="color:var(--info)">${d}</span>`).join(', ')}</div></div>
         <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div style="font-size:11px;display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><span><i class="dotc" style="background:#ef4444"></i>Qarzdorlar</span><span><i class="dotc" style="background:#06b6d4"></i>Sinov</span><span><i class="dotc" style="background:#22c55e"></i>Faol</span><span><i class="dotc" style="background:#facc15"></i>Muzlatilgan</span></div>
         ${sts.map((e, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12.5px"><span>${i + 1} <i class="dotc" style="background:${dot(e)}"></i><a href="#/students/${e.studentId}">${esc(e.student.fullname)}</a></span><span style="display:flex;gap:4px;align-items:center"><small class="muted">${esc(e.student.phone || '')}</small><button class="btn sm" data-rm="${e.id}" style="padding:1px 6px">${ico('x')}</button></span></div>`).join('') || '<div class="muted">Talabalar yo\'q</div>'}
         <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" data-addst>${ico('plus')} Talaba qo'shish</button><button class="btn sm" data-sms>${ico('mail')} SMS</button><button class="btn sm" data-exp>${ico('download')} Excel</button></div></div></div>

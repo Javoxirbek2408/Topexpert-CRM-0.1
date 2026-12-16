@@ -1,4 +1,4 @@
-import { S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, sum, todayISO, addDays, inRange, optionsOf } from './core.js';
+import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, editModal, modal, formHTML, readForm, confirmBox, save, archive, toast, exportCSV, sum, todayISO, addDays, inRange, optionsOf, barChart, MONTHS } from './core.js';
 import { payModal, revertPayment, balHTML } from './actions.js';
 import { crudPage } from './crud.js';
 import { smsModal } from './lids.js';
@@ -125,12 +125,12 @@ export function debtors(root) {
   const draw = () => {
     const rows = S.data.students.filter(s => s.balance < 0).map(s => ({ ...s, _g: S.data.enrollments.filter(e => e.studentId === s.id).map(e => by('groups', e.groupId)).filter(Boolean) })).sort((a, b) => a.balance - b.balance);
     const cols = [{ label: 'T/r', render: (r, i) => i }, { label: 'FISH', sort: r => r.fullname, render: r => `<a href="#/students/${r.id}">${esc(r.fullname)}</a>`, csv: r => r.fullname }, { label: 'Telefon raqam', render: r => esc(r.phone || '') }, { label: 'Guruh', render: r => r._g.map(g => `<span class="tagc">${esc(g.name)}</span>`).join(''), csv: r => r._g.map(g => g.name).join(', ') }, { label: 'Balans', num: true, sort: r => r.balance, render: r => `<b class="neg">${money(r.balance)}</b>`, csv: r => r.balance }, { label: 'Izoh', render: r => esc(r.debtNote || '') }, { label: '', render: r => `<button class="btn sm primary" data-pay="${r.id}">To'lov</button>`, csv: () => '' }];
-    root.innerHTML = `<div class="page-head"><h2>Qarzdorlar ro'yhati</h2><div class="sp"></div><button class="btn" data-sms>${ico('mail')} SMS (${rows.length})</button><button class="btn" data-bill>${ico('refresh')} Oylik to'lovni yechish</button><button class="btn" data-exp>${ico('download')} Excelga eksport qilish</button></div>
+    root.innerHTML = `<div class="page-head"><h2>Qarzdorlik</h2><div class="sp"></div><button class="btn" data-sms>${ico('mail')} SMS (${rows.length})</button><button class="btn" data-bill>${ico('refresh')} Oylik to'lovni yechish</button><button class="btn" data-exp>${ico('download')} Excelga eksport qilish</button></div>
       <div class="card"><div style="margin-bottom:10px"><span class="badge bad" style="font-size:13px">Umumiy qarz: ${som(-sum(rows, r => r.balance))}</span> <span class="badge">${rows.length} ta qarzdor</span></div>${table({ id: 'debt', cols, rows, perPage: 25 })}</div>`;
     tableEvents(root, draw);
     root.querySelector('[data-exp]').onclick = () => exportCSV('qarzdorlar', cols.filter(c => c.label), rows);
     root.querySelector('[data-sms]').onclick = () => smsModal(rows);
-    root.querySelector('[data-bill]').onclick = () => { const mon = todayISO().slice(0, 7); const todo = S.data.enrollments.filter(e => e.status === 'Aktiv' && e.chargedMonth !== mon && by('groups', e.groupId) && by('students', e.studentId)); confirmBox(`${mon} oyi uchun ${todo.length} ta faol yozilish bo'yicha guruh narxi talabalar balansidan yechiladi. Davom etasizmi?`, async () => { for (const e of todo) { const st = by('students', e.studentId); await save('students', { ...st, balance: (Number(st.balance) || 0) - (Number(by('groups', e.groupId).price) || 0) }); await save('enrollments', { ...e, chargedMonth: mon }); } toast(`${todo.length} ta hisob-kitob bajarildi`, 'ok'); draw(); }, 'Yechish'); };
+    root.querySelector('[data-bill]').onclick = () => { const mon = todayISO().slice(0, 7); const todo = S.data.enrollments.filter(e => e.status === 'Aktiv' && e.chargedMonth !== mon && by('groups', e.groupId) && by('students', e.studentId)); confirmBox(`${mon} oyi uchun ${todo.length} ta faol yozilish bo'yicha guruh narxi talabalar balansidan yechiladi. Davom etasizmi?`, async () => { for (const e of todo) { const st = by('students', e.studentId); await save('students', { ...st, balance: (Number(st.balance) || 0) - groupPrice(by('groups', e.groupId)) }); await save('enrollments', { ...e, chargedMonth: mon }); } toast(`${todo.length} ta hisob-kitob bajarildi`, 'ok'); draw(); }, 'Yechish'); };
     root.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payModal({ studentId: Number(b.dataset.pay), after: draw }));
   };
   draw();
@@ -152,3 +152,78 @@ export const bonusFine = crudPage({
   ],
   defaults: { date: todayISO() },
 });
+
+// ---------- 1. MOLIYA DASHBOARD: moliyadagi hamma ishlar bir joyda
+const monthStart = () => todayISO().slice(0, 8) + '01';
+const kpiCard = (title, val, sub = '', color = 'var(--primary)', href = '') => `<${href ? `a href="#${href}"` : 'div'} class="card kpi" style="border-left:4px solid ${color};text-decoration:none;color:inherit"><div class="top">${title}</div><div class="val" style="font-size:20px">${val}</div>${sub ? `<small class="muted">${sub}</small>` : ''}</${href ? 'a' : 'div'}>`;
+export const ONLINE = /payme|click/i;
+export function financeDash(root) {
+  const st = { from: monthStart(), to: todayISO() };
+  const draw = () => {
+    const D = S.data; const R = a => a.filter(x => inRange(x.date, st.from, st.to));
+    const pay = R(D.payments), exp = R(D.expenses), sal = R(D.salaries), inc = R(D.incomes || []);
+    const bon = R(D.bonuses || []);
+    const kirim = sum(pay, p => p.amount) + sum(inc, p => p.amount);
+    const chiqim = sum(exp, p => p.amount) + sum(sal, p => p.amount);
+    const debt = D.students.filter(s => Number(s.balance) < 0);
+    const online = pay.filter(p => ONLINE.test(nameOf('paymentTypes', p.methodId)));
+    const bal = kassaBalances();
+    // oxirgi 6 oy: kirim / chiqim
+    const now = new Date(); const months = [...Array(6)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1); return d.toISOString().slice(0, 7); });
+    const mIn = m => sum(D.payments.filter(p => String(p.date).startsWith(m)), p => p.amount) + sum((D.incomes || []).filter(p => String(p.date).startsWith(m)), p => p.amount);
+    const mOut = m => sum(D.expenses.filter(p => String(p.date).startsWith(m)), p => p.amount) + sum(D.salaries.filter(p => String(p.date).startsWith(m)), p => p.amount);
+    const mx = Math.max(1, ...months.map(m => Math.max(mIn(m), mOut(m))));
+    const chart = `<div style="display:flex;gap:14px;align-items:flex-end;height:170px;padding:10px 4px 0">${months.map(m => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="display:flex;gap:3px;align-items:flex-end;height:140px;width:100%;justify-content:center"><i title="Kirim ${money(mIn(m))}" style="width:40%;background:#10b981;border-radius:4px 4px 0 0;height:${Math.round(mIn(m) / mx * 100)}%"></i><i title="Chiqim ${money(mOut(m))}" style="width:40%;background:#ef4444;border-radius:4px 4px 0 0;height:${Math.round(mOut(m) / mx * 100)}%"></i></div><small class="muted">${MONTHS[Number(m.slice(5)) - 1]}</small></div>`).join('')}</div><div style="display:flex;gap:14px;font-size:12px;margin-top:6px"><span><i style="display:inline-block;width:10px;height:10px;background:#10b981;border-radius:2px"></i> Kirim</span><span><i style="display:inline-block;width:10px;height:10px;background:#ef4444;border-radius:2px"></i> Chiqim (xarajat + ish haqi)</span></div>`;
+    const byCat = {}; exp.forEach(e => { const k = nameOf('expenseCategories', e.categoryId); byCat[k] = (byCat[k] || 0) + Number(e.amount || 0); });
+    const catItems = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value, fmt: money(value) }));
+    const lastPays = D.payments.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id).slice(0, 8);
+    const topDebt = debt.slice().sort((a, b) => a.balance - b.balance).slice(0, 8);
+    root.innerHTML = `<div class="page-head"><h2>Moliya — Dashboard</h2><div class="sp"></div><div class="filters" style="margin:0"><input type="date" data-f="from" value="${st.from}"><input type="date" data-f="to" value="${st.to}"></div></div>
+      <div class="kpi-grid" style="margin-bottom:14px">
+        ${kpiCard("To'lovlar (kirim)", som(sum(pay, p => p.amount)), `${pay.length} ta to'lov`, '#10b981', '/finance/payments')}
+        ${kpiCard('Xarajatlar', som(sum(exp, p => p.amount)), `${exp.length} ta xarajat`, '#ef4444', '/finance/expenses')}
+        ${kpiCard('Ish haqi', som(sum(sal, p => p.amount)), `${sal.length} ta to'lov`, '#f59e0b', '/finance/salaries')}
+        ${kpiCard('Sof foyda', `<span class="${kirim - chiqim < 0 ? 'neg' : 'pos'}">${som(kirim - chiqim)}</span>`, 'kirim − (xarajat + ish haqi)', '#5272be')}
+        ${kpiCard('Qarzdorlik', `<span class="neg">${som(-sum(debt, s => s.balance))}</span>`, `${debt.length} ta qarzdor`, '#dc2626', '/finance/debtors')}
+        ${kpiCard('Payme / Click', som(sum(online, p => p.amount)), `${online.length} ta onlayn to'lov`, '#0ea5e9', '/finance/online')}
+        ${kpiCard('Bonus / jarima', som(sum(bon, b => b.amount)), `${bon.filter(b => b.amount > 0).length} bonus · ${bon.filter(b => b.amount < 0).length} jarima`, '#8b5cf6', '/finance/bonus')}
+        ${kpiCard('Kassa qoldig\'i', som(sum(bal, b => b.in - b.out)), bal.map(b => `${esc(b.m.name)}: ${money(b.in - b.out)}`).join(' · '), '#64748b', '/finance/kassa')}
+      </div>
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px">
+        <div class="card"><h4 style="margin:0">Oxirgi 6 oy: kirim va chiqim</h4>${chart}</div>
+        <div class="card"><h4 style="margin:0 0 8px">Xarajatlar turlari bo'yicha</h4>${barChart(catItems)}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card"><div style="display:flex;justify-content:space-between"><h4 style="margin:0 0 8px">Oxirgi to'lovlar</h4><a class="btn sm" href="#/finance/payments">Barchasi</a></div>${lastPays.map(p => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><span>${fdate(p.date)} · <a href="#/students/${p.studentId}">${esc(nameOf('students', p.studentId, 'fullname'))}</a> <span class="badge">${esc(nameOf('paymentTypes', p.methodId))}</span></span><b class="pos">${money(p.amount)}</b></div>`).join('') || '<div class="empty">To\'lov yo\'q</div>'}</div>
+        <div class="card"><div style="display:flex;justify-content:space-between"><h4 style="margin:0 0 8px">Eng katta qarzdorlar</h4><a class="btn sm" href="#/finance/debtors">Barchasi</a></div>${topDebt.map(s => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><a href="#/students/${s.id}">${esc(s.fullname)}</a><b class="neg">${money(s.balance)}</b></div>`).join('') || '<div class="empty">Qarzdor yo\'q</div>'}</div>
+      </div>`;
+    root.querySelectorAll('[data-f]').forEach(i => i.onchange = e => { st[i.dataset.f] = e.target.value; draw(); });
+  };
+  draw();
+}
+
+// ---------- 8. PAYME / CLICK TO'LOVLAR
+export function onlinePayments(root) {
+  const st = { from: addDays(todayISO(), -30), to: todayISO(), prov: '' };
+  const draw = () => {
+    const types = S.data.paymentTypes.filter(m => ONLINE.test(m.name));
+    let rows = S.data.payments.filter(p => types.some(t => t.id === p.methodId) && inRange(p.date, st.from, st.to));
+    if (st.prov) rows = rows.filter(p => String(p.methodId) === st.prov);
+    rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id);
+    const integ = (S.data.settings[0] || {}).integrations || {};
+    const card = t => { const r = rows.filter(p => p.methodId === t.id); const on = !!(integ[t.name.toLowerCase()] || {}).merchantId; return `<div class="card kpi" style="border-left:4px solid ${/payme/i.test(t.name) ? '#00baff' : '#0057ff'}"><div class="top">${esc(t.name)} <span class="badge ${on ? 'ok' : 'warn'}" style="margin-left:auto">${on ? 'Ulangan' : 'Ulanmagan'}</span></div><div class="val" style="font-size:20px">${som(sum(r, p => p.amount))}</div><small class="muted">${r.length} ta to'lov</small></div>`; };
+    const cols = [{ label: 'T/r', render: (r, i) => i }, { label: 'Sana', sort: r => r.date, render: r => fdate(r.date) },
+      { label: 'Talaba', render: r => `<a href="#/students/${r.studentId}">${esc(nameOf('students', r.studentId, 'fullname'))}</a>`, csv: r => nameOf('students', r.studentId, 'fullname') },
+      { label: 'Guruh', render: r => esc(nameOf('groups', r.groupId)) }, { label: 'Tizim', render: r => `<span class="badge pri">${esc(nameOf('paymentTypes', r.methodId))}</span>`, csv: r => nameOf('paymentTypes', r.methodId) },
+      { label: 'Summa', num: true, sort: r => r.amount, render: r => `<b>${money(r.amount)}</b>`, csv: r => r.amount },
+      { label: 'Tranzaksiya ID', render: r => esc(r.transactionId || '—'), csv: r => r.transactionId || '' }, { label: 'Holat', render: r => `<span class="badge ok">${esc(r.status || "To'langan")}</span>`, csv: r => r.status || "To'langan" }];
+    root.innerHTML = `<div class="page-head"><h2>Payme / Click to'lovlar</h2><div class="sp"></div><button class="btn" data-exp>${ico('download')} Eksport</button></div>
+      <div class="kpi-grid" style="margin-bottom:14px">${types.map(card).join('')}${kpiCard('Jami onlayn', som(sum(rows, p => p.amount)), `${rows.length} ta to'lov`, '#10b981')}</div>
+      <div class="card" style="margin-bottom:14px;font-size:13px;background:#fffbeb;border-color:#fde68a">ℹ️ Hozir bu yerda Payme/Click usuli tanlab <b>qo'lda kiritilgan</b> to'lovlar ko'rinadi. Avtomatik tushishi uchun Payme va Click'dan merchant ID va maxfiy kalit olinib, server ulanishi kerak (TZ, 3-bosqich).</div>
+      <div class="card"><div class="filters"><input type="date" data-f="from" value="${st.from}"><input type="date" data-f="to" value="${st.to}"><select data-f="prov"><option value="">Barcha tizimlar</option>${types.map(t => `<option value="${t.id}" ${String(t.id) === st.prov ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>${table({ id: 'onl', cols, rows, perPage: 25, empty: "Bu davrda Payme/Click to'lovi yo'q" })}</div>`;
+    tableEvents(root, draw);
+    root.querySelectorAll('[data-f]').forEach(i => i.onchange = e => { st[i.dataset.f] = e.target.value; resetPage('onl'); draw(); });
+    root.querySelector('[data-exp]').onclick = () => exportCSV('payme_click', cols.filter(c => c.label), rows);
+  };
+  draw();
+}

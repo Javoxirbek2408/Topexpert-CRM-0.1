@@ -1,4 +1,4 @@
-import { balanceSubgroups, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
+import { groupPrice, balanceSubgroups, S, esc, modal, formHTML, readForm, save, archive, toast, by, nameOf, todayISO, som, money, groupStudents, studentGroups, optionsOf, confirmBox, ico } from './core.js';
 
 // To'lov qabul qilish
 export function payModal({ studentId, groupId, after } = {}) {
@@ -46,24 +46,29 @@ export function discountModal({ studentId, groupId, after } = {}) {
 }
 
 // Talabani guruhga qo'shish
-export function addToGroupModal({ studentId, groupId, after } = {}) {
+export function addToGroupModal({ studentId, groupId, after, status = 'Aktiv' } = {}) {
   const fields = [
     { key: 'studentId', label: 'Talaba', type: 'select', ref: 'students', refLabel: 'fullname', required: true },
     { key: 'groupId', label: 'Guruh', type: 'select', ref: 'groups', required: true },
-    { key: 'status', label: 'Holati', type: 'select', options: ['Aktiv', 'Sinov', 'Muzlatilgan'], default: 'Aktiv' },
+    { key: 'status', label: 'Holati', type: 'select', options: [{ value: 'Aktiv', label: "O'qimoqda" }, { value: 'Sinov', label: 'Sinov darsida' }], default: 'Aktiv' },
     { key: 'joinedAt', label: "Guruhga qo'shilgan sana", type: 'date', default: todayISO() },
     { key: 'startDate', label: 'Boshlanish sanasi', type: 'date', default: todayISO() },
   ];
-  modal({ title: "Guruhga qo'shish", body: formHTML(fields, { studentId, groupId, status: 'Aktiv', joinedAt: todayISO(), startDate: todayISO() }),
+  modal({ title: "Guruhga qo'shish", body: formHTML(fields, { studentId, groupId, status, joinedAt: todayISO(), startDate: todayISO() }),
     onOk: async ov => {
       const d = readForm(ov, fields);
       if (S.data.enrollments.some(e => e.studentId === d.studentId && e.groupId === d.groupId)) throw new Error('Talaba bu guruhda allaqachon bor');
       const g = by('groups', d.groupId); const room = by('rooms', g.roomId);
       if (room && groupStudents(g.id).length >= room.capacity) throw new Error(`Xona sig'imi (${room.capacity}) to'ldi`);
-      await save('enrollments', { ...d, chargedMonth: todayISO().slice(0, 7) });
-      const st = by('students', d.studentId); if (d.status === 'Aktiv') await save('students', { ...st, balance: (Number(st.balance) || 0) - (Number(g.price) || 0) });
-      await balanceSubgroups(g.id);
-      toast("Guruhga qo'shildi", 'ok'); await after?.();
+      const enroll = async () => {
+        await save('enrollments', { ...d, chargedMonth: todayISO().slice(0, 7) });
+        const st = by('students', d.studentId); if (d.status === 'Aktiv') await save('students', { ...st, balance: (Number(st.balance) || 0) - groupPrice(g) });
+        await balanceSubgroups(g.id);
+        toast("Guruhga qo'shildi", 'ok');
+      };
+      // «O'qimoqda» — avval shartnoma; «Sinov darsida» — shartnomasiz
+      if (d.status === 'Aktiv') { const { contractModal } = await import('./contracts.js'); contractModal({ studentId: d.studentId, groupId: d.groupId, onSave: enroll, after }); return; }
+      await enroll(); await after?.();
     } });
 }
 

@@ -42,7 +42,7 @@ const q = {
   all: db.prepare('SELECT col,id,data,archived,archived_at,created_at FROM records ORDER BY id'),
 };
 const row = r => ({ ...JSON.parse(r.data), id: r.id, _archived: !!r.archived, _archivedAt: r.archived_at, _createdAt: r.created_at });
-const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','removals','charges','directions','classSubjects','vocabCats','studentNotes','smsLog']);
+const COLS = new Set(['courses','rooms','teachers','workers','roles','groups','students','enrollments','attendance','payments','paymentTypes','expenses','expenseCategories','incomes','products','salaries','bonuses','bonusTypes','transfers','lids','stages','holidays','tags','discountCategories','discounts','reasons','coinReasons','coinLogs','examTemplates','modules','vocab','books','smsTemplates','autoSms','smsLog','forms','referrals','news','events','tasks','notifications','workerAttendance','feedback','calls','settings','levelTests','kpi','grades','exams','removals','charges','contracts','timetable','directions','classSubjects','vocabCats','studentNotes','smsLog']);
 
 function create(col, obj) {
   const r = q.ins.run(col, JSON.stringify(obj));

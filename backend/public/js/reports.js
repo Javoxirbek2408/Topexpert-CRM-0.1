@@ -1,4 +1,4 @@
-import { S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, save, toast, exportCSV, sum, todayISO, addDays, inRange, barChart, studentStatus, MONTHS, groupStudents } from './core.js';
+import { groupPrice, S, esc, ico, money, som, fdate, by, nameOf, table, tableEvents, resetPage, save, toast, exportCSV, sum, todayISO, addDays, inRange, barChart, studentStatus, MONTHS, groupStudents } from './core.js';
 import { teacherShare, teacherStudents } from './teachers.js';
 import { balHTML } from './actions.js';
 
@@ -22,7 +22,7 @@ function report(id, title, build, { range = false, desc = '' } = {}) {
 const idx = { label: '#', render: (r, i) => i };
 const kpis = items => `<div class="kpi-grid" style="margin-bottom:14px">${items.map(([l, v, cls]) => `<div class="card kpi"><div class="top">${l}</div><div class="val ${cls || ''}">${v}</div></div>`).join('')}</div>`;
 const stLink = id => `<a href="#/students/${id}" style="color:var(--primary)">${esc(nameOf('students', id, 'fullname'))}</a>`;
-const grp = g => g ? `${esc(g.name)}<br><small class="muted">${esc(nameOf('teachers', g.teacherId, 'fullname'))}</small>` : '—';
+const grp = g => g ? `${esc(g.name)}<br><small class="muted">${esc(nameOf('directions', g.directionId))}</small>` : '—';
 const monthsBack = n => { const out = []; const d = new Date(); for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push({ key: `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`, label: MONTHS[x.getMonth()] }); } return out; };
 const inMonth = (d, key) => String(d || '').slice(0, 7) === key;
 
@@ -31,7 +31,7 @@ export const cashflow = report('cashflow', 'Pul oqimi — reja va fakt', () => {
   const ms = monthsBack(6);
   const rows = ms.map(m => { const inc = sum(S.data.payments.filter(p => inMonth(p.date, m.key)), p => p.amount) + sum(S.data.incomes.filter(p => inMonth(p.date, m.key)), p => p.amount); const out = sum(S.data.expenses.filter(p => inMonth(p.date, m.key)), p => p.amount) + sum(S.data.salaries.filter(p => inMonth(p.date, m.key)), p => p.amount); return { ...m, inc, out, net: inc - out }; });
   const mx = Math.max(1, ...rows.flatMap(r => [r.inc, r.out]));
-  const plan = Math.round(sum(S.data.groups, g => g.price * groupStudents(g.id).length));
+  const plan = Math.round(sum(S.data.groups, g => groupPrice(g) * groupStudents(g.id).length));
   return { top: kpis([['Oylik reja (kirim)', som(plan)], ['Joriy oy kirimi', som(rows.at(-1).inc)], ['Bajarilish', plan ? Math.round(rows.at(-1).inc / plan * 100) + '%' : '—']]),
     chart: `<div class="chartbars">${rows.map(r => `<div class="g"><i style="height:${r.inc / mx * 100}%;background:#10b981" title="Kirim ${money(r.inc)}"></i><i style="height:${r.out / mx * 100}%;background:#ef4444" title="Chiqim ${money(r.out)}"></i><span class="lab">${r.label}</span></div>`).join('')}</div><div class="legend"><span><i style="background:#10b981"></i>Kirim</span><span><i style="background:#ef4444"></i>Chiqim</span></div>`,
     cols: [{ label: 'Oy', key: 'label' }, { label: 'Kirim', num: true, render: r => money(r.inc) }, { label: 'Chiqim', num: true, render: r => money(r.out) }, { label: 'Sof foyda', num: true, render: r => `<b class="${r.net < 0 ? 'neg' : 'pos'}">${money(r.net)}</b>` }], rows };
@@ -56,7 +56,7 @@ export const discountReport = report('disc', 'Chegirmalar tahlili', st => {
   return { top: kpis([['Jami chegirma', som(sum(d, x => x.amount))], ['Chegirma berilgan talabalar', new Set(d.map(x => x.studentId)).size]]), cols: [idx, { label: 'Talaba', render: r => stLink(r.studentId), csv: r => nameOf('students', r.studentId, 'fullname') }, { label: 'Guruh', render: r => esc(nameOf('groups', r.groupId)) }, { label: 'Tur', render: r => esc(nameOf('discountCategories', r.categoryId)) }, { label: 'Miqdor', num: true, render: r => money(r.amount) }, { label: 'Sana', render: r => fdate(r.from) }], rows: d, empty: 'Chegirmalar yo\'q' };
 }, { range: true });
 export const courseIncome = report('courseinc', "Yo'nalish bo'yicha daromad tahlili", () => {
-  const rows = S.data.directions.map(c => { const gs = S.data.groups.filter(g => g.directionId === c.id); const gids = gs.map(g => g.id); const pays = S.data.payments.filter(p => gids.includes(p.groupId)); const sts = new Set(S.data.enrollments.filter(e => gids.includes(e.groupId)).map(e => e.studentId)); const plan = sum(gs, g => g.price * groupStudents(g.id).length); return { c, gs: gs.length, sts: sts.size, avg: pays.length ? sum(pays, p => p.amount) / pays.length : 0, inc: sum(pays, p => p.amount), plan }; }).filter(r => r.gs);
+  const rows = S.data.directions.map(c => { const gs = S.data.groups.filter(g => g.directionId === c.id); const gids = gs.map(g => g.id); const pays = S.data.payments.filter(p => gids.includes(p.groupId)); const sts = new Set(S.data.enrollments.filter(e => gids.includes(e.groupId)).map(e => e.studentId)); const plan = sum(gs, g => groupPrice(g) * groupStudents(g.id).length); return { c, gs: gs.length, sts: sts.size, avg: pays.length ? sum(pays, p => p.amount) / pays.length : 0, inc: sum(pays, p => p.amount), plan }; }).filter(r => r.gs);
   const tot = sum(rows, r => r.inc);
   return { cols: [{ label: "Yo'nalish", sort: r => r.c.name, render: r => esc(r.c.name), csv: r => r.c.name }, { label: 'Guruhlar', num: true, sort: r => r.gs, render: r => r.gs }, { label: "O'quvchilar", num: true, sort: r => r.sts, render: r => r.sts }, { label: "O'rtacha to'lov", num: true, render: r => money(r.avg) }, { label: 'Daromad', num: true, sort: r => r.inc, render: r => `<b>${money(r.inc)}</b>` }, { label: 'Reja', num: true, render: r => money(r.plan) }, { label: 'Farq', num: true, render: r => `<span class="${r.inc - r.plan < 0 ? 'neg' : 'pos'}">${money(r.inc - r.plan)}</span>` }, { label: 'Ulush', num: true, render: r => (tot ? Math.round(r.inc / tot * 100) : 0) + '%' }], rows };
 });
