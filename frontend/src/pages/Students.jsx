@@ -11,6 +11,7 @@ import {
   Check,
 } from "lucide-react";
 import "./Students.css";
+import StudentDetails from "./StudentDetails";
 import { useTheme } from "../context/useTheme";
 
 const STORAGE_KEY = "topex_students";
@@ -328,11 +329,33 @@ export default function Students() {
   };
 
   const openStudent = (student) => {
-    setSelectedStudent(student);
-    setModal("view");
-  };
+      setSelectedStudent(student);
+      setModal("");
+    };
 
-  return (
+    const handleUpdateStudent = (updatedStudent) => {
+      setStudents((current) =>
+        current.map((student) =>
+          student.id === updatedStudent.id ? updatedStudent : student
+        )
+      );
+
+      setSelectedStudent((current) =>
+        current && current.id === updatedStudent.id ? updatedStudent : current
+      );
+    };
+
+    if (selectedStudent) {
+      return (
+        <StudentDetails
+          student={selectedStudent}
+          onBack={() => setSelectedStudent(null)}
+          onUpdate={handleUpdateStudent}
+        />
+      );
+    }
+
+    return (
     <div className={`students-page ${dark ? "dark" : ""}`}>
       <div className="students-topbar">
         <h1>Talabalar ro‘yxati</h1>
@@ -665,32 +688,6 @@ export default function Students() {
               </button>
             </div>
           </form>
-        </div>
-      )}
-
-      {modal === "view" && selectedStudent && (
-        <div className="student-modal-overlay" onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setModal("");
-        }}>
-          <div className="student-modal student-detail-modal">
-            <div className="student-modal-header">
-              <h2>Talaba ma’lumotlari</h2>
-              <button onClick={() => setModal("")}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="student-detail-list">
-              <p><b>F.I.SH.:</b> {selectedStudent.name}</p>
-              <p><b>Telefon:</b> {selectedStudent.phone}</p>
-              <p><b>EMIS ID:</b> {selectedStudent.emis}</p>
-              <p><b>Passport:</b> {selectedStudent.passport}</p>
-              <p><b>Guruh:</b> {selectedStudent.group}</p>
-              <p><b>Yo‘nalish:</b> {selectedStudent.direction}</p>
-              <p><b>O‘qituvchi:</b> {selectedStudent.teacher}</p>
-              <p><b>Balans:</b> {money(selectedStudent.balance)} so‘m</p>
-            </div>
-          </div>
         </div>
       )}
 
