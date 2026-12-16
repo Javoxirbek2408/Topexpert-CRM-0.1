@@ -490,16 +490,23 @@ export default function Students() {
 
             <tbody>
               {filteredStudents.map((student, index) => (
-                <tr key={student.id}>
+                <tr
+                  key={student.id}
+                  onClick={() => openStudent(student)}
+                  style={{ cursor: "pointer" }}
+                >
                   <td>{index + 1}</td>
 
                   <td>
                     <button
-                      className="student-name-link"
-                      onClick={() => openStudent(student)}
-                    >
-                      {student.name}
-                    </button>
+                                          className="student-name-link"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            openStudent(student);
+                                          }}
+                                        >
+                                          {student.name}
+                                        </button>
                   </td>
 
                   <td>{student.emis}</td>
@@ -528,18 +535,24 @@ export default function Students() {
                   <td>
                     <div className="student-row-actions">
                       <button
-                        title="Ko‘rish"
-                        onClick={() => openStudent(student)}
-                      >
-                        <Eye size={16} />
-                      </button>
+                                              title="Ko‘rish"
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                openStudent(student);
+                                              }}
+                                            >
+                                              <Eye size={16} />
+                                            </button>
 
-                      <button
-                        title="O‘chirish"
-                        onClick={() => deleteStudent(student)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                                            <button
+                                              title="O‘chirish"
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                deleteStudent(student);
+                                              }}
+                                            >
+                                              <Trash2 size={16} />
+                                            </button>
                     </div>
                   </td>
                 </tr>

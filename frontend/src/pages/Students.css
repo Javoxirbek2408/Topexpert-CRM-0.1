@@ -291,6 +291,15 @@
   white-space: nowrap;
 }
 
+.students-table tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.students-table tbody tr:hover {
+  background: #f8fafc;
+}
+
 .students-table tbody td {
   padding: 10px 12px;
   border-bottom: 1px solid #e4e9f0;
