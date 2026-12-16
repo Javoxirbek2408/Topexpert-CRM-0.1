@@ -86,6 +86,11 @@
   position: relative;
 }
 
+.sales-menu {
+  width: 100%;
+  position: relative;
+}
+
 .education-trigger {
   width: 100%;
 }
@@ -102,7 +107,9 @@
 .education-trigger:hover .submenu-chevron,
 .education-trigger.active .submenu-chevron,
 .technical-trigger:hover .submenu-chevron,
-.technical-trigger.active .submenu-chevron {
+.technical-trigger.active .submenu-chevron,
+.sales-trigger:hover .submenu-chevron,
+.sales-trigger.active .submenu-chevron {
   opacity: 1;
 }
 
@@ -113,7 +120,8 @@
 /* Submenu */
 
 .education-dropdown,
-.technical-dropdown {
+.technical-dropdown,
+.sales-dropdown {
   position: absolute;
   top: 0;
   left: calc(100% + 13px);
@@ -136,7 +144,8 @@
 
 /* Submenu bilan sidebar orasidagi hover ko‘prigi */
 .education-dropdown::before,
-.technical-dropdown::before {
+.technical-dropdown::before,
+.sales-dropdown::before {
   content: "";
   position: absolute;
   top: 0;
@@ -282,7 +291,8 @@
 }
 
 .sidebar.dark .education-dropdown,
-.sidebar.dark .technical-dropdown {
+.sidebar.dark .technical-dropdown,
+.sidebar.dark .sales-dropdown {
   background: #111c2e;
   border-color: #1e293b;
   box-shadow:
@@ -338,7 +348,8 @@
   }
 
   .education-dropdown,
-  .technical-dropdown {
+  .technical-dropdown,
+  .sales-dropdown {
     left: calc(100% + 8px);
     width: 205px;
   }
