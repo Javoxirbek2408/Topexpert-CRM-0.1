@@ -64,7 +64,11 @@ export const discountCats = crudPage({ id: 'dc', col: 'discountCategories', titl
   cols: [idx, { label: 'Nomi', key: 'name' }, { label: 'Summa', num: true, render: r => money(r.amount) }, { label: "O'qituvchi ulushiga ta'sir", render: r => yn(r.affectTeacher) }, { label: 'Sana', render: r => fdate(r._createdAt) }] });
 
 // ---- O'quv bo'limi
-export const courses = crudPage({ id: 'courses', col: 'courses', title: 'Fanlar', addLabel: "Fan qo'shish", search: r => r.name, fields: [{ key: 'name', label: 'Fan nomi', required: true }, { key: 'duration', label: "Davomiyligi (masalan: 1 o'quv yili)" }, { key: 'modules', label: 'Modullar biriktirish', type: 'multi', ref: 'modules' }],
+export const courses = crudPage({ id: 'courses', col: 'courses', title: 'Fanlar', addLabel: "Fan qo'shish", search: r => {
+    const moduleNames = (r.modules || []).map(id => nameOf('modules', id));
+    const teacherNames = [...new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => nameOf('teachers', x.teacherId, 'fullname')))];
+    return [r.name, r.duration, ...moduleNames, ...teacherNames].join(' ');
+  }, searchPlaceholder: "Fanni qidirish...", empty: "Hozircha fanlar mavjud emas.", emptyQuery: "Qidiruv bo'yicha fan topilmadi.", fields: [{ key: 'name', label: 'Fan nomi', required: true }, { key: 'duration', label: "Davomiyligi (masalan: 1 o'quv yili)" }, { key: 'modules', label: 'Modullar biriktirish', type: 'multi', ref: 'modules' }],
   cols: [idx, { label: 'Fan', key: 'name', sort: r => r.name }, { label: 'Davomiyligi', key: 'duration' }, { label: 'Guruhlar', num: true, render: r => new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => x.groupId)).size }, { label: "O'qituvchilar", render: r => [...new Set((S.data.classSubjects || []).filter(x => x.courseId === r.id).map(x => nameOf('teachers', x.teacherId, 'fullname')))].map(n => `<span class="tagc">${esc(n)}</span>`).join('') }, { label: 'Modullar', render: r => (r.modules || []).map(m => `<span class="tagc">${esc(nameOf('modules', m))}</span>`).join('') }] });
 export const levelTest = crudPage({ id: 'lt', col: 'levelTests', title: 'Daraja testi', addLabel: "Yangi yo'nalish qo'shish", fields: [{ key: 'name', label: 'Nomi', required: true }, { key: 'active', label: 'Faol', type: 'checkbox', default: true }], cols: [idx, { label: "Yo'nalish", key: 'name' }, { label: 'Havola', render: r => `<code>/test/${r.id}</code>` }, active] });
 export const coins = crudPage({ id: 'coins', title: 'Baholash tizimi',

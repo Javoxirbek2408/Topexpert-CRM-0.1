@@ -25,11 +25,11 @@ export function crudPage(cfg) {
           ${(c.noAdd ?? cfg.noAdd) ? '' : `<button class="btn primary" data-add>${ico('plus')} ${c.addLabel || cfg.addLabel || "Qo'shish"}</button>`}</div>
         ${cfg.tabs ? `<div class="tabs">${cfg.tabs.map(t => `<div class="tab ${t.key === st.tab ? 'active' : ''}" data-tab="${t.key}">${t.label}</div>`).join('')}</div>` : ''}
         <div class="card">
-          <div class="filters"><input data-q placeholder="Qidirish..." value="${esc(st.q)}">
+          <div class="filters"><input data-q placeholder="${esc(cfg.searchPlaceholder || 'Qidirish...')}" value="${esc(st.q)}">
             ${(cfg.filters || []).map(fl => `<select data-fl="${fl.key}"><option value="">${fl.label}</option>${optionsOf(fl).map(o => `<option value="${esc(o.value)}" ${String(st.f[fl.key]) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`).join('')}
             ${(cfg.filters || []).length || st.q ? `<button class="btn" data-clear>Tozalash</button>` : ''}</div>
           ${cfg.summary ? cfg.summary(rows) : ''}
-          ${table({ id: tid, cols: allCols, rows, perPage: cfg.perPage || 20, onRow: !!cfg.onRowClick, empty: cfg.empty })}
+          ${table({ id: tid, cols: allCols, rows, perPage: cfg.perPage || 20, onRow: !!cfg.onRowClick, empty: st.q ? (cfg.emptyQuery || cfg.empty || "Ma'lumot topilmadi") : (cfg.empty || "Ma'lumot topilmadi") })}
         </div>`;
       const again = () => draw();
       tableEvents(root, again);
